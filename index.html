@@ -39,7 +39,7 @@ fieldset{border:1px solid var(--border);border-radius:7px;padding:12px;margin:12
     <h2>Family &amp; Teacher Login</h2><div id="loginMessage"></div>
     <label>Email Address</label><input id="email" type="email" autocomplete="username" placeholder="Email address">
     <label>Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Password">
-    <button onclick="login()">Log In</button><button class="light" onclick="openSignupForm()">Create Family Account</button>
+    <button onclick="login()">Log In</button><button type="button" class="light" onclick="sendPasswordReset()">Forgot password?</button><button class="light" onclick="openSignupForm()">Create Family Account</button>
     <p class="small">Teachers and administrators should use their assigned accounts.</p>
   </div>
   <section id="signupForm" class="card hidden" style="max-width:720px;margin:20px auto">
@@ -50,7 +50,6 @@ fieldset{border:1px solid var(--border);border-radius:7px;padding:12px;margin:12
       <div><label for="signupParentFirst">Parent First Name</label><input id="signupParentFirst" autocomplete="given-name" required></div>
       <div><label for="signupParentLast">Parent Last Name</label><input id="signupParentLast" autocomplete="family-name" required></div>
     </div>
-    <label for="signupFamilyName">Family Name</label><input id="signupFamilyName" placeholder="Family name" required>
     <label for="signupPhone">Phone Number</label><input id="signupPhone" type="tel" autocomplete="tel" required>
     <h3>Children</h3>
     <div id="signupChildren"></div>
@@ -94,7 +93,22 @@ function ageFromDob(dob){if(!dob)return null;const b=new Date(dob+"T00:00:00"),n
 function currentSemester(){const d=new Date(),m=d.getMonth(),y=d.getFullYear();if(m>=9)return `${y+1}-spring`;if(m<5)return `${y}-spring`;return `${y}-fall`;}
 function isApproved(f){return f&&(f.approved===true||f.status==="approved");}
 
-async function login(){const email=document.getElementById("email").value.trim(),password=document.getElementById("password").value;try{await auth.signInWithEmailAndPassword(email,password);}catch(e){showMessage("loginMessage",e.message,"error");}}
+async function login(){
+  const email=document.getElementById("email").value.trim(),password=document.getElementById("password").value;
+  if(!email||!password){showMessage("loginMessage","Enter your email address and password.","error");return;}
+  try{await auth.signInWithEmailAndPassword(email,password);}
+  catch(e){showMessage("loginMessage",friendlyAuthError(e),"error");}
+}
+async function sendPasswordReset(){
+  const email=document.getElementById("email").value.trim();
+  if(!email){showMessage("loginMessage","Enter your email address above first, then select Forgot password?","error");return;}
+  try{await auth.sendPasswordResetEmail(email);showMessage("loginMessage","If an account exists for that email, Firebase has sent a password-reset email. Check your inbox and spam folder.","success");}
+  catch(e){showMessage("loginMessage",friendlyAuthError(e),"error");}
+}
+function friendlyAuthError(e){
+  const messages={"auth/invalid-email":"Enter a valid email address.","auth/user-not-found":"No login was found for that email address.","auth/too-many-requests":"Too many attempts. Please wait a while and try again.","auth/network-request-failed":"Network error. Check your connection and try again."};
+  return messages[e.code]||e.message||"Something went wrong. Please try again.";
+}
 function openSignupForm(){
   const form=document.getElementById("signupForm");
   form.classList.remove("hidden");
@@ -102,7 +116,7 @@ function openSignupForm(){
   if(!document.getElementById("signupChildren").children.length)addSignupChild();
   form.scrollIntoView({behavior:"smooth",block:"start"});
 }
-function closeSignupForm(){document.getElementById("signupForm").classList.add("hidden");}
+function closeSignupForm(){document.getElementById("signupForm").classList.add("hidden");if(currentUser&&!currentRole){auth.signOut();}}
 function addSignupChild(){
   const wrap=document.createElement("div");
   wrap.className="card";
@@ -116,14 +130,14 @@ function addSignupChild(){
 }
 function renumberSignupChildren(){document.querySelectorAll("#signupChildren .child-number").forEach((el,i)=>el.textContent=String(i+1));}
 async function submitFamilyAccount(){
-  const email=document.getElementById("email").value.trim(),password=document.getElementById("password").value;
+  const email=(currentUser?.email||document.getElementById("email").value).trim(),password=document.getElementById("password").value;
   const parentFirstName=document.getElementById("signupParentFirst").value.trim();
   const parentLastName=document.getElementById("signupParentLast").value.trim();
-  const familyName=document.getElementById("signupFamilyName").value.trim();
   const phone=document.getElementById("signupPhone").value.trim();
   const childRows=[...document.querySelectorAll("#signupChildren .card")];
-  if(!email||password.length<6){showMessage("signupMessage","Enter your email address and a password of at least 6 characters in the login fields above.","error");return;}
-  if(!parentFirstName||!parentLastName||!familyName||!phone){showMessage("signupMessage","Please complete all parent and family information.","error");return;}
+  if(!email||(!currentUser&&password.length<6)){showMessage("signupMessage",currentUser?"Your signed-in email address is missing.":"Enter your email address and a password of at least 6 characters in the login fields above.","error");return;}
+  if(currentUser&&currentUser.email.toLowerCase()!==email.toLowerCase()){showMessage("signupMessage","The signed-in account does not match this email address. Sign out and use the correct account.","error");return;}
+  if(!parentFirstName||!parentLastName||!phone){showMessage("signupMessage","Please complete all parent information.","error");return;}
   if(!childRows.length||childRows.length>20){showMessage("signupMessage","Please add between 1 and 20 children.","error");return;}
   const children=[];
   for(let i=0;i<childRows.length;i++){
@@ -134,19 +148,35 @@ async function submitFamilyAccount(){
   const submit=document.querySelector('#signupForm button[onclick="submitFamilyAccount()"]');
   if(submit){submit.disabled=true;submit.textContent="Creating Account...";}
   try{
-    const result=await auth.createUserWithEmailAndPassword(email,password);
-    await db.collection("families").doc(result.user.uid).set({
-      parentFirstName,parentLastName,familyName,phone,email,children,status:"pending",approved:false,returningFamily:false,createdAt:SERVER_TIME()
+    let accountUser=currentUser;
+    if(!accountUser){const result=await auth.createUserWithEmailAndPassword(email,password);accountUser=result.user;}
+    const existingFamily=await db.collection("families").doc(accountUser.uid).get();
+    if(existingFamily.exists)throw new Error("A family profile already exists for this login. Please sign in instead of creating another profile.");
+    await db.collection("families").doc(accountUser.uid).set({
+      parentFirstName,parentLastName,phone,email,children,status:"pending",approved:false,returningFamily:false,createdAt:SERVER_TIME()
     });
     document.getElementById("signupForm").classList.add("hidden");
     showMessage("loginMessage","Your family account has been created and is awaiting administrator approval.","success");
-    await loadUserRole();
+    if(currentUser){currentFamily=null;currentRole=null;document.getElementById("loginScreen").classList.add("hidden");document.getElementById("appScreen").classList.remove("hidden");await loadUserRole();}
+    else {await loadUserRole();}
   }catch(e){showMessage("signupMessage",e.message||"Unable to create your account.","error");if(submit){submit.disabled=false;submit.textContent="Create Family Account";}}
 }
 async function logout(){await auth.signOut();}
 auth.onAuthStateChanged(async user=>{
   currentUser=user;currentRole=null;currentFamily=null;
-  if(!user){document.getElementById("loginScreen").classList.remove("hidden");document.getElementById("appScreen").classList.add("hidden");return;}
+  if(!user){
+    document.getElementById("loginScreen").classList.remove("hidden");document.getElementById("appScreen").classList.add("hidden");
+    const emailField=document.getElementById("email"),passwordField=document.getElementById("password");
+    emailField.readOnly=false;passwordField.disabled=false;passwordField.classList.remove("hidden");passwordField.previousElementSibling.textContent="Password";
+    document.querySelector('#loginScreen button[onclick="login()"]')?.classList.remove("hidden");
+    document.querySelector('#loginScreen button[onclick="sendPasswordReset()"]')?.classList.remove("hidden");
+    document.querySelector('#loginScreen button[onclick="openSignupForm()"]')?.classList.remove("hidden");
+    document.getElementById("signupForm").classList.add("hidden");
+    document.getElementById("signupForm").querySelector("h2").textContent="Create Your Family Account";
+    document.getElementById("signupForm").querySelector(".small").textContent="Enter your parent information and add each child who will participate in Anchor + Aspen.";
+    const createButton=document.querySelector('#signupForm button[onclick="submitFamilyAccount()"]');if(createButton)createButton.textContent="Create Family Account";
+    return;
+  }
   document.getElementById("loginScreen").classList.add("hidden");document.getElementById("appScreen").classList.remove("hidden");
   document.getElementById("userEmail").textContent=user.email||"";
   await loadUserRole();
@@ -169,7 +199,25 @@ async function loadUserRole(){
       }
       currentRole="family";showDashboard();return;
     }
-    setContent(`<div class="card"><h2>Account Not Set Up</h2><p>Please contact an administrator.</p></div>`);
+    // The Firebase login may remain after an administrator deletes a family profile.
+    // Let that signed-in person submit a fresh family profile using the same UID/email.
+    document.getElementById("appScreen").classList.add("hidden");
+    document.getElementById("loginScreen").classList.remove("hidden");
+    document.getElementById("email").value=currentUser.email||"";
+    document.getElementById("email").readOnly=true;
+    document.getElementById("password").value="";
+    document.getElementById("password").disabled=true;
+    document.getElementById("password").previousElementSibling.textContent="You are already signed in";
+    document.getElementById("password").classList.add("hidden");
+    document.querySelector('#loginScreen button[onclick="login()"]')?.classList.add("hidden");
+    document.querySelector('#loginScreen button[onclick="sendPasswordReset()"]')?.classList.add("hidden");
+    document.querySelector('#loginScreen button[onclick="openSignupForm()"]')?.classList.add("hidden");
+    document.getElementById("signupForm").classList.remove("hidden");
+    document.getElementById("signupForm").querySelector("h2").textContent="Set Up Your Family Profile";
+    document.getElementById("signupForm").querySelector(".small").textContent="Your login is active, but your previous family profile was deleted. Complete this form to request a new family profile using the same email address.";
+    document.querySelector('#signupForm button[onclick="submitFamilyAccount()"]')?.replaceChildren(document.createTextNode("Submit New Family Profile"));
+    if(!document.getElementById("signupChildren").children.length)addSignupChild();
+    showMessage("loginMessage","You are signed in, but no family profile is attached to this login. Complete the form below to request a new one.","success");
   }catch(e){setContent(`<div class="notice error">Unable to load your account. ${escapeHTML(e.message)}</div>`);}
 }
 function showDashboard(){
@@ -209,10 +257,10 @@ async function homePage(content){
 }
 async function profilePage(content){
   const f=(await db.collection("families").doc(currentUser.uid).get()).data()||{};
-  content.innerHTML=`<div class="card"><h2>Family Profile</h2><label>Parent First Name</label><input id="parentFirstName" value="${escapeHTML(f.parentFirstName||"")}"><label>Parent Last Name</label><input id="parentLastName" value="${escapeHTML(f.parentLastName||"")}"><label>Family Name</label><input id="familyName" value="${escapeHTML(f.familyName||"")}"><label>Email</label><input value="${escapeHTML(currentUser.email)}" disabled><label>Phone</label><input id="phone" value="${escapeHTML(f.phone||"")}"><button onclick="saveProfile()">Save Profile</button><div id="profileMessage"></div></div>`;
+  content.innerHTML=`<div class="card"><h2>Family Profile</h2><label>Parent First Name</label><input id="parentFirstName" value="${escapeHTML(f.parentFirstName||"")}"><label>Parent Last Name</label><input id="parentLastName" value="${escapeHTML(f.parentLastName||"")}"><label>Email</label><input value="${escapeHTML(currentUser.email)}" disabled><label>Phone</label><input id="phone" value="${escapeHTML(f.phone||"")}"><button onclick="saveProfile()">Save Profile</button><div id="profileMessage"></div></div>`;
 }
 async function saveProfile(){
-  await db.collection("families").doc(currentUser.uid).update({parentFirstName:document.getElementById("parentFirstName").value.trim(),parentLastName:document.getElementById("parentLastName").value.trim(),familyName:document.getElementById("familyName").value.trim(),phone:document.getElementById("phone").value.trim()});
+  await db.collection("families").doc(currentUser.uid).update({parentFirstName:document.getElementById("parentFirstName").value.trim(),parentLastName:document.getElementById("parentLastName").value.trim(),phone:document.getElementById("phone").value.trim()});
   currentFamily=(await db.collection("families").doc(currentUser.uid).get()).data();showMessage("profileMessage","Your profile has been saved.","success");
 }
 async function studentsPage(content){
@@ -329,7 +377,7 @@ async function familiesPage(content){
   snap.forEach(d=>{const f=d.data();students+=(f.children||[]).length;if(!isApproved(f))pending++;});
   let html=`<div class="card"><h2>Family Management</h2><div class="grid"><div class="stat"><strong>${snap.size}</strong>Families</div><div class="stat"><strong>${pending}</strong>Pending Approval</div><div class="stat"><strong>${students}</strong>Students</div></div></div><div class="card"><h2>Family Accounts</h2><input id="familySearch" placeholder="Search families" oninput="filterFamilies()">`;
   snap.forEach(d=>{const f=d.data(),kids=f.children||[],parent=[f.parentFirstName,f.parentLastName].filter(Boolean).join(" ")||"Family";
-    html+=`<div class="item family-item"><h3>${escapeHTML(parent)}</h3><p>Family: ${escapeHTML(f.familyName||"")}</p><p>${escapeHTML(f.email||"")} · ${escapeHTML(f.phone||"")}</p><p>Status: <strong>${isApproved(f)?"Approved":"Pending"}</strong></p><p>Returning family: ${f.returningFamily===true?"Yes":"No"}</p><button class="light" onclick="editFamily('${d.id}')">Edit Family</button><button class="light" onclick="toggleReturning('${d.id}',${f.returningFamily===true})">${f.returningFamily===true?"Remove Returning Status":"Mark Returning Family"}</button>${!isApproved(f)?`<button class="gold" onclick="approveFamily('${d.id}')">Approve Family</button>`:""}<button class="light" onclick="addStudentForFamily('${d.id}')">Add Student</button><button class="danger" onclick="confirmDeleteFamily('${d.id}','')">Delete Family</button><div class="notice"><strong>Children (${kids.length})</strong>${kids.map((c,i)=>`<div>${escapeHTML(childLabel(c))} — Age ${escapeHTML(c.age)} <button class="light" onclick="editFamilyStudent('${d.id}',${i})">Edit</button><button class="danger" onclick="confirmDeleteStudent('${d.id}',${i},'')">Delete Student</button></div>`).join("")||"<p>No children listed.</p>"}</div></div>`;
+    html+=`<div class="item family-item"><h3>${escapeHTML(parent)}</h3><p>${escapeHTML(f.email||"")} · ${escapeHTML(f.phone||"")}</p><p>Status: <strong>${isApproved(f)?"Approved":"Pending"}</strong></p><p>Returning family: ${f.returningFamily===true?"Yes":"No"}</p><button class="light" onclick="editFamily('${d.id}')">Edit Family</button><button class="light" onclick="toggleReturning('${d.id}',${f.returningFamily===true})">${f.returningFamily===true?"Remove Returning Status":"Mark Returning Family"}</button>${!isApproved(f)?`<button class="gold" onclick="approveFamily('${d.id}')">Approve Family</button>`:""}<button class="light" onclick="addStudentForFamily('${d.id}')">Add Student</button><button class="danger" onclick="confirmDeleteFamily('${d.id}','')">Delete Family</button><div class="notice"><strong>Children (${kids.length})</strong>${kids.map((c,i)=>`<div>${escapeHTML(childLabel(c))} — Age ${escapeHTML(c.age)} <button class="light" onclick="editFamilyStudent('${d.id}',${i})">Edit</button><button class="danger" onclick="confirmDeleteStudent('${d.id}',${i},'')">Delete Student</button></div>`).join("")||"<p>No children listed.</p>"}</div></div>`;
   });
   content.innerHTML=html+`</div>`;
 }
@@ -340,9 +388,8 @@ async function editFamily(id){
   const ref=db.collection("families").doc(id),s=await ref.get(),f=s.data();
   const first=portalPromptDisabled("Parent first name:",f.parentFirstName||"");if(first===null)return;
   const last=portalPromptDisabled("Parent last name:",f.parentLastName||"");if(last===null)return;
-  const family=portalPromptDisabled("Family name:",f.familyName||"");if(family===null)return;
   const phone=portalPromptDisabled("Phone:",f.phone||"");if(phone===null)return;
-  await ref.update({parentFirstName:first.trim(),parentLastName:last.trim(),familyName:family.trim(),phone:phone.trim()});showPage("families");
+  await ref.update({parentFirstName:first.trim(),parentLastName:last.trim(),phone:phone.trim()});showPage("families");
 }
 async function addStudentForFamily(id){
   const ref=db.collection("families").doc(id),s=await ref.get(),kids=s.data().children||[];
@@ -564,7 +611,7 @@ async function submitInlineRegistration(classId){
  const sem=currentSemester(),studentId=`${currentUser.uid}_${childId(student,i)}`,regId=`${currentUser.uid}__${childId(student,i)}__${classId}`,regRef=db.collection("registrations").doc(regId),settingsRef=db.collection("settings").doc("registration");await db.runTransaction(async tx=>{const [f,c,r,st,priv]=await Promise.all([tx.get(familyRef),tx.get(classRef),tx.get(regRef),tx.get(settingsRef),tx.get(db.collection("studentPrivate").doc(studentId))]);if(!f.exists||!isApproved(f.data()))throw Error("Family is not approved.");if(r.exists)throw Error("This student is already registered for this class.");if(!c.exists||c.data().active!==true)throw Error("Class is not active.");const w=st.exists?st.data():{},now=Date.now(),p=w.priorityOpenAt?.toDate?.().getTime(),g=w.generalOpenAt?.toDate?.().getTime(),end=w.closeAt?.toDate?.().getTime(),returning=f.data().returningFamily===true;if(w.enabled!==true||(end&&now>end))throw Error("Registration is closed.");if(!(returning&&p&&now>=p)&&!(g&&now>=g))throw Error("Registration is not open for your family yet.");const data=c.data(),count=Number(data.enrolledCount||0),status=count<Number(data.capacity)?"registered":"waitlisted";tx.set(regRef,{familyId:currentUser.uid,studentId,student,studentName:childLabel(student),studentAge:age,classId,className:data.name,teacherUid:data.teacherUid||null,status,answers,studentInfo:priv.exists?priv.data():{},semester:sem,createdAt:SERVER_TIME()});if(status==="registered")tx.update(classRef,{enrolledCount:count+1,lastRegistrationId:regId});});portalNotice("Registration submitted successfully.","success");showPage("registrations");
  }catch(e){const m=document.getElementById("registerMessage");if(m)m.innerHTML=`<div class="notice error">${escapeHTML(e.message||"Unable to register.")}</div>`;else portalNotice(e.message||"Unable to register.");}
 }
-async function editFamily(id){const ref=db.collection("families").doc(id),s=await ref.get();if(!s.exists)return;const f=s.data();inlineEditor("Edit Family",[{label:"Parent first name",value:f.parentFirstName,required:true},{label:"Parent last name",value:f.parentLastName,required:true},{label:"Family name",value:f.familyName},{label:"Phone",value:f.phone}],async v=>{if(!v[0].trim()||!v[1].trim())throw Error("Enter the parent's first and last name.");await ref.update({parentFirstName:v[0].trim(),parentLastName:v[1].trim(),familyName:v[2].trim(),phone:v[3].trim()});showPage("families");},"families");}
+async function editFamily(id){const ref=db.collection("families").doc(id),s=await ref.get();if(!s.exists)return;const f=s.data();inlineEditor("Edit Family",[{label:"Parent first name",value:f.parentFirstName,required:true},{label:"Parent last name",value:f.parentLastName,required:true},{label:"Phone",value:f.phone}],async v=>{if(!v[0].trim()||!v[1].trim())throw Error("Enter the parent's first and last name.");await ref.update({parentFirstName:v[0].trim(),parentLastName:v[1].trim(),phone:v[2].trim()});showPage("families");},"families");}
 async function addStudentForFamily(id){inlineEditor("Add Student to Family",[{label:"Child first name",required:true},{label:"Child last name",required:true},{label:"Age",type:"number",min:1,max:25,required:true}],async v=>{const age=Number(v[2]);if(!v[0].trim()||!v[1].trim()||!Number.isInteger(age)||age<1||age>25)throw Error("Enter a valid name and age.");const ref=db.collection("families").doc(id),s=await ref.get(),kids=s.data().children||[];kids.push({childId:"c_"+Date.now(),firstName:v[0].trim(),lastName:v[1].trim(),age});await ref.update({children:kids});showPage("families");},"families");}
 async function editFamilyStudent(id,i){const ref=db.collection("families").doc(id),s=await ref.get(),kids=s.data().children||[],c=kids[i];if(!c)return;inlineEditor("Edit Student",[{label:"First name",value:c.firstName,required:true},{label:"Last name",value:c.lastName,required:true},{label:"Age",type:"number",value:c.age,min:1,max:25,required:true}],async v=>{const age=Number(v[2]);if(!v[0].trim()||!v[1].trim()||!Number.isInteger(age)||age<1||age>25)throw Error("Enter a valid name and age.");kids[i]={...c,firstName:v[0].trim(),lastName:v[1].trim(),age};await ref.update({children:kids});showPage("families");},"families");}
 async function toggleClass(id,isActive){await db.collection("classes").doc(id).update({active:!isActive});portalNotice(isActive?"Class deactivated.":"Class activated.","success");showPage("classes");}
@@ -574,3 +621,4 @@ async function cancelRegistration(id){const ref=db.collection("registrations").d
 </script>
 </body>
 </html>
+
