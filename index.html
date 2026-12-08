@@ -909,50 +909,22 @@ async function registrationsPage(content) {
 }
 
 
- // -------------------------------------
- // FAMILY ADMINISTRATION
- // -------------------------------------
+
+// -------------------------------------
+// FAMILY ADMINISTRATION
+// -------------------------------------
 
 async function familiesPage(content) {
+  const families = await db.collection("families").get();
 
-let families;
-let students;
+  let totalStudents = 0;
+  let pending = 0;
 
-try {
-  families = await db.collection("families").get();
-} catch (error) {
-  console.error("Families read failed:", error);
-  content.innerHTML = "<h2>Families permission error</h2><p>Could not read the families collection.</p>";
-  return;
-}
-
-try {
-  students = await db.collection("students").get();
-} catch (error) {
-  console.error("Students read failed:", error);
-  content.innerHTML = "<h2>Students permission error</h2><p>Could not read the students collection.</p>";
-  return;
-}
-
-  const studentsByFamily = {};
-
-  students.forEach(doc => {
-    const student = doc.data();
-    const familyId = student.familyId;
-
-    if (!studentsByFamily[familyId]) {
-      studentsByFamily[familyId] = [];
-    }
-
-    studentsByFamily[familyId].push({
-      id: doc.id,
-      ...student
-    });
+  families.forEach(doc => {
+    const f = doc.data();
+    totalStudents += (f.children || []).length;
+    if (f.status !== "approved") pending++;
   });
-
-  const pending = families.docs.filter(doc =>
-    doc.data().approved !== true
-  ).length;
 
   let html = `
     <div class="card">
@@ -967,7 +939,7 @@ try {
           Pending Approval
         </div>
         <div class="stat">
-          <strong>${students.size}</strong>
+          <strong>${totalStudents}</strong>
           Students
         </div>
       </div>
@@ -978,25 +950,25 @@ try {
       <input id="familySearch"
         placeholder="Search families by name or email"
         oninput="filterFamilies()">
-
       <div id="familyList">
   `;
 
   families.forEach(doc => {
     const f = doc.data();
-    const familyStudents = studentsByFamily[doc.id] || [];
+    const children = f.children || [];
+    const parentName =
+      [f.parentFirstName, f.parentLastName].filter(Boolean).join(" ") ||
+      "New Family";
 
     html += `
       <div class="item family-item">
-        <h3>${escapeHTML(f.parentName || "New Family")}</h3>
-        <p>${escapeHTML(f.email || "")}</p>
-        <p>${escapeHTML(f.phone || "No phone listed")}</p>
-        <p>
-          Status:
-          <strong>${f.approved === true ? "Approved" : "Pending"}</strong>
+        <h3>${escapeHTML(parentName)}</h3>
+        <p>Family: ${escapeHTML(f.familyName || "")}</p>
+        <p>Email: ${escapeHTML(f.email || "")}</p>
+        <p>Phone: ${escapeHTML(f.phone || "")}</p>
+        <p>Status:
+          <strong>${escapeHTML(f.status || "pending")}</strong>
         </p>
-
-        <p>${familyStudents.length} student(s)</p>
 
         <button onclick="editFamily('${doc.id}')">
           Edit Family
@@ -1007,7 +979,7 @@ try {
           Add Student
         </button>
 
-        ${f.approved !== true ? `
+        ${f.status !== "approved" ? `
           <button class="gold"
             onclick="approveFamily('${doc.id}')">
             Approve Family
@@ -1015,19 +987,20 @@ try {
         ` : ""}
 
         <div class="notice">
-          <strong>Children</strong>
-          ${familyStudents.length
-            ? familyStudents.map(s => `
+          <strong>Children (${children.length})</strong>
+          ${children.length
+            ? children.map((child, index) => `
               <div class="item">
-                ${escapeHTML(s.name || "Unnamed")}
-                — Age ${escapeHTML(s.age ?? "")}
+                ${escapeHTML(child.firstName || "")}
+                ${escapeHTML(child.lastName || "")}
+                — Age ${escapeHTML(child.age ?? "")}
                 <button class="light"
-                  onclick="editFamilyStudent('${s.id}')">
+                  onclick="editFamilyStudent('${doc.id}', ${index})">
                   Edit
                 </button>
               </div>
             `).join("")
-            : "<p>No students added yet.</p>"
+            : "<p>No children listed.</p>"
           }
         </div>
       </div>
@@ -1053,9 +1026,10 @@ function filterFamilies() {
 }
 
 async function approveFamily(id) {
-  if (!confirm("Approve this family account?")) return;
+  if (!confirm("Approve this family?")) return;
 
   await db.collection("families").doc(id).update({
+    status: "approved",
     approved: true
   });
 
@@ -1066,24 +1040,26 @@ async function editFamily(id) {
   const ref = db.collection("families").doc(id);
   const doc = await ref.get();
 
-  if (!doc.exists) {
-    alert("Family not found.");
-    return;
-  }
+  if (!doc.exists) return alert("Family not found.");
 
   const f = doc.data();
 
-  const parentName = prompt(
-    "Parent / Guardian Name:",
-    f.parentName || ""
-  );
-  if (parentName === null) return;
+  const first = prompt("Parent first name:", f.parentFirstName || "");
+  if (first === null) return;
 
-  const phone = prompt("Phone Number:", f.phone || "");
+  const last = prompt("Parent last name:", f.parentLastName || "");
+  if (last === null) return;
+
+  const familyName = prompt("Family name:", f.familyName || "");
+  if (familyName === null) return;
+
+  const phone = prompt("Phone number:", f.phone || "");
   if (phone === null) return;
 
   await ref.update({
-    parentName: parentName.trim(),
+    parentFirstName: first.trim(),
+    parentLastName: last.trim(),
+    familyName: familyName.trim(),
     phone: phone.trim()
   });
 
@@ -1091,10 +1067,18 @@ async function editFamily(id) {
 }
 
 async function addStudentForFamily(familyId) {
-  const name = prompt("Student's full name:");
-  if (!name || !name.trim()) return;
+  const ref = db.collection("families").doc(familyId);
+  const doc = await ref.get();
 
-  const ageInput = prompt("Student's age:");
+  if (!doc.exists) return alert("Family not found.");
+
+  const firstName = prompt("Child's first name:");
+  if (!firstName || !firstName.trim()) return;
+
+  const lastName = prompt("Child's last name:");
+  if (!lastName || !lastName.trim()) return;
+
+  const ageInput = prompt("Child's age:");
   if (ageInput === null) return;
 
   const age = Number(ageInput);
@@ -1104,44 +1088,55 @@ async function addStudentForFamily(familyId) {
     return;
   }
 
-  await db.collection("students").add({
-    name: name.trim(),
-    age,
-    familyId,
-    createdAt: firebase.firestore.FieldValue.serverTimestamp()
+  const children = doc.data().children || [];
+
+  children.push({
+    firstName: firstName.trim(),
+    lastName: lastName.trim(),
+    age
   });
+
+  await ref.update({ children });
 
   showPage("families");
 }
 
-async function editFamilyStudent(id) {
-  const ref = db.collection("students").doc(id);
+async function editFamilyStudent(familyId, index) {
+  const ref = db.collection("families").doc(familyId);
   const doc = await ref.get();
 
-  if (!doc.exists) {
-    alert("Student not found.");
-    return;
-  }
+  if (!doc.exists) return alert("Family not found.");
 
-  const s = doc.data();
+  const children = doc.data().children || [];
+  const child = children[index];
 
-  const name = prompt("Student's name:", s.name || "");
-  if (name === null) return;
+  if (!child) return alert("Child not found.");
 
-  const ageInput = prompt("Student's age:", s.age || "");
+  const firstName = prompt("First name:", child.firstName || "");
+  if (firstName === null) return;
+
+  const lastName = prompt("Last name:", child.lastName || "");
+  if (lastName === null) return;
+
+  const ageInput = prompt("Age:", child.age || "");
   if (ageInput === null) return;
 
   const age = Number(ageInput);
 
-  if (!name.trim() || !Number.isInteger(age) || age < 1 || age > 25) {
+  if (!firstName.trim() || !lastName.trim() ||
+      !Number.isInteger(age) || age < 1 || age > 25) {
     alert("Please enter a valid name and age.");
     return;
   }
 
-  await ref.update({
-    name: name.trim(),
+  children[index] = {
+    ...child,
+    firstName: firstName.trim(),
+    lastName: lastName.trim(),
     age
-  });
+  };
+
+  await ref.update({ children });
 
   showPage("families");
 }
