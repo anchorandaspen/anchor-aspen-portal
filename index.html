@@ -10,54 +10,24 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <style>
 :root{--green:#254D3B;--dark:#193629;--gold:#D5AA53;--cream:#FAF8F1;--white:#fff;--text:#34443A;--muted:#788277;--border:#E6E1D5}
-*{box-sizing:border-box}
-body{margin:0;background:var(--cream);color:var(--text);font-family:Lato,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--text);font-family:Lato,sans-serif}
 header{background:var(--green);color:white;padding:22px;text-align:center;border-bottom:4px solid var(--gold)}
-header h1{font:600 38px 'Cormorant Garamond',serif;margin:0}
-header p{margin:5px 0 0;color:#EAD9B4;letter-spacing:2px;font-size:11px;text-transform:uppercase}
-main{max-width:1100px;margin:30px auto;padding:0 16px 50px}
-h2,h3{font-family:'Cormorant Garamond',serif;color:var(--green)}
-h2{font-size:32px}h3{font-size:24px}
+header h1{font:600 38px 'Cormorant Garamond',serif;margin:0}header p{margin:5px 0 0;color:#EAD9B4;letter-spacing:2px;font-size:11px;text-transform:uppercase}
+main{max-width:1100px;margin:30px auto;padding:0 16px 50px}h2,h3{font-family:'Cormorant Garamond',serif;color:var(--green)}h2{font-size:32px}h3{font-size:24px}
 .card{background:white;border:1px solid var(--border);border-radius:10px;padding:24px;margin-bottom:20px;box-shadow:0 3px 12px #1e32230a}
-.welcome{text-align:center;padding:35px 20px}
-.welcome h2{font-size:42px;margin-bottom:5px}
-.welcome p{max-width:680px;margin:10px auto;line-height:1.7}
+.welcome{text-align:center;padding:35px 20px}.welcome h2{font-size:42px;margin-bottom:5px}.welcome p{max-width:680px;margin:10px auto;line-height:1.7}
 input,select,textarea{display:block;width:100%;padding:12px;margin:9px 0 16px;border:1px solid var(--border);border-radius:6px;font:inherit;background:white;color:var(--text)}
-label{font-size:13px;font-weight:bold;color:var(--green)}
-button{background:var(--green);color:white;border:0;padding:12px 20px;border-radius:6px;cursor:pointer;font:inherit;margin:4px}
-button:hover{background:var(--dark)}
-button.gold{background:var(--gold);color:var(--dark)}
-button.light{background:#EDE9DD;color:var(--green)}
-button.danger{background:#9A4545}
-nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:20px}
-nav button{width:100%;min-width:0;margin:0;white-space:normal}
-.hidden{display:none!important}
-.notice{padding:13px;background:#F3F0E5;border-left:4px solid var(--gold);margin:15px 0;line-height:1.5}
-.success{background:#E9F2E9;border-color:#54865B}
-.error{background:#F8EAEA;border-color:#A34D4D}
-.item{border-bottom:1px solid var(--border);padding:15px 0}
-.item:last-child{border-bottom:0}
-.item h3{margin:0 0 5px}
-.small{color:var(--muted);font-size:13px}
-footer{text-align:center;padding:25px;color:var(--muted);font-size:12px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:15px}
-.stat{background:#F5F2E9;padding:18px;border-radius:8px}
-.stat strong{display:block;font:28px 'Cormorant Garamond',serif;color:var(--green)}
-.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;align-items:end}
-.row>*{min-width:0}
-hr{border:0;border-top:1px solid var(--border);margin:22px 0}
-.inline{display:inline-block;width:auto}
-.muted{color:var(--muted)}
-.pill{display:inline-block;padding:4px 9px;border-radius:20px;background:#eee9dc;font-size:12px}
+label{font-size:13px;font-weight:bold;color:var(--green)}button{background:var(--green);color:white;border:0;padding:12px 20px;border-radius:6px;cursor:pointer;font:inherit;margin:4px}button:hover{background:var(--dark)}button.gold{background:var(--gold);color:var(--dark)}button.light{background:#EDE9DD;color:var(--green)}button.danger{background:#9A4545}
+nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:20px}nav button{width:100%;min-width:0;margin:0;white-space:normal}
+.hidden{display:none!important}.notice{padding:13px;background:#F3F0E5;border-left:4px solid var(--gold);margin:15px 0;line-height:1.5}.success{background:#E9F2E9;border-color:#54865B}.error{background:#F8EAEA;border-color:#A34D4D}
+.item{border-bottom:1px solid var(--border);padding:15px 0}.item:last-child{border-bottom:0}.item h3{margin:0 0 5px}.small{color:var(--muted);font-size:13px}
+footer{text-align:center;padding:25px;color:var(--muted);font-size:12px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:15px}.stat{background:#F5F2E9;padding:18px;border-radius:8px}.stat strong{display:block;font:28px 'Cormorant Garamond',serif;color:var(--green)}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;align-items:end}.row>*{min-width:0}hr{border:0;border-top:1px solid var(--border);margin:22px 0}.inline{display:inline-block;width:auto}.muted{color:var(--muted)}.pill{display:inline-block;padding:4px 9px;border-radius:20px;background:#eee9dc;font-size:12px}
 @media(max-width:600px){header h1{font-size:32px}.card{padding:18px}.welcome h2{font-size:34px}}
 </style>
 </head>
 <body>
-<header>
-  <h1>⚓ Anchor + Aspen</h1>
-  <p>Anchored in Christ Through Changing Seasons</p>
-</header>
-
+<header><h1>⚓ Anchor + Aspen</h1><p>Anchored in Christ Through Changing Seasons</p></header>
 <main>
 <section id="loginScreen">
   <div class="card welcome">
@@ -66,35 +36,21 @@ hr{border:0;border-top:1px solid var(--border);margin:22px 0}
     <p>This private portal helps our families, teachers, and administrators stay connected and organized throughout the semester.</p>
   </div>
   <div class="card" style="max-width:540px;margin:auto">
-    <h2>Family &amp; Teacher Login</h2>
-    <div id="loginMessage"></div>
-    <label>Email Address</label>
-    <input id="email" type="email" autocomplete="username" placeholder="Email address">
-    <label>Password</label>
-    <input id="password" type="password" autocomplete="current-password" placeholder="Password">
-    <button onclick="login()">Log In</button>
-    <button class="light" onclick="createAccount()">Create Family Account</button>
+    <h2>Family &amp; Teacher Login</h2><div id="loginMessage"></div>
+    <label>Email Address</label><input id="email" type="email" autocomplete="username" placeholder="Email address">
+    <label>Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Password">
+    <button onclick="login()">Log In</button><button class="light" onclick="createAccount()">Create Family Account</button>
     <p class="small">Teachers and administrators should use their assigned accounts.</p>
   </div>
 </section>
-
 <section id="appScreen" class="hidden">
-  <div class="card">
-    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
-      <div>
-        <h2 id="dashboardTitle">Dashboard</h2>
-        <p class="small" id="userEmail"></p>
-      </div>
-      <button class="light" onclick="logout()">Log Out</button>
-    </div>
-  </div>
-  <nav id="navigation"></nav>
-  <div id="dashboardContent"></div>
+  <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+    <div><h2 id="dashboardTitle">Dashboard</h2><p class="small" id="userEmail"></p></div><button class="light" onclick="logout()">Log Out</button>
+  </div></div>
+  <nav id="navigation"></nav><div id="dashboardContent"></div>
 </section>
 </main>
-
 <footer>Anchor + Aspen Homeschool Co-op<br>A community of learning, faith, and friendship.</footer>
-
 <script>
 const firebaseConfig = {
   apiKey: "AIzaSyD7yk5w4Pyptm1XP_L0YdpGnGyP8A9TUgs",
@@ -104,1487 +60,378 @@ const firebaseConfig = {
   messagingSenderId: "814108956506",
   appId: "1:814108956506:web:a32187df9f0b419e31c563"
 };
-
 firebase.initializeApp(firebaseConfig);
+const auth=firebase.auth(), db=firebase.firestore();
+const SERVER_TIME=firebase.firestore.FieldValue.serverTimestamp;
+let currentUser=null,currentRole=null,currentFamily=null,currentPage="home";
 
-const auth = firebase.auth();
-const db = firebase.firestore();
-const SERVER_TIME = () => firebase.firestore.FieldValue.serverTimestamp();
+function escapeHTML(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function showMessage(id,msg,type=""){const el=document.getElementById(id);if(el)el.innerHTML=`<div class="notice ${type}">${escapeHTML(msg)}</div>`;}
+function setContent(html){document.getElementById("dashboardContent").innerHTML=html;}
+function safeDateInput(value){if(!value)return "";const d=value.toDate?value.toDate():new Date(value);const local=new Date(d.getTime()-d.getTimezoneOffset()*60000);return local.toISOString().slice(0,16);}
+function timestampFromInput(id){const v=document.getElementById(id).value;return v?firebase.firestore.Timestamp.fromDate(new Date(v)):null;}
+function fmtDate(v){if(!v)return "Not set";const d=v.toDate?v.toDate():new Date(v);return d.toLocaleString();}
+function childId(child,index){return child.childId||`child_${index}`;}
+function childLabel(c){return `${c.firstName||""} ${c.lastName||""}`.trim();}
+function ageFromDob(dob){if(!dob)return null;const b=new Date(dob+"T00:00:00"),n=new Date();let a=n.getFullYear()-b.getFullYear();if(n.getMonth()<b.getMonth()||(n.getMonth()===b.getMonth()&&n.getDate()<b.getDate()))a--;return a;}
+function currentSemester(){const d=new Date(),m=d.getMonth(),y=d.getFullYear();if(m>=9)return `${y+1}-spring`;if(m<5)return `${y}-spring`;return `${y}-fall`;}
+function isApproved(f){return f&&(f.approved===true||f.status==="approved");}
 
-let currentUser = null;
-let currentRole = null;
-let currentFamily = null;
-let currentPage = "home";
-
-function escapeHTML(v) {
-  return String(v ?? "").replace(/[&<>"']/g, c => ({
-    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
-  }[c]));
-}
-
-function showMessage(id,msg,type="") {
-  const el=document.getElementById(id);
-  if(el) el.innerHTML=`<div class="notice ${type}">${escapeHTML(msg)}</div>`;
-}
-
-function setContent(html) {
-  document.getElementById("dashboardContent").innerHTML=html;
-}
-
-function safeDateInput(value) {
-  if(!value) return "";
-  const d=value.toDate?value.toDate():new Date(value);
-  const local=new Date(d.getTime()-d.getTimezoneOffset()*60000);
-  return local.toISOString().slice(0,16);
-}
-
-function timestampFromInput(id) {
-  const v=document.getElementById(id).value;
-  return v?firebase.firestore.Timestamp.fromDate(new Date(v)):null;
-}
-
-function fmtDate(v) {
-  if(!v) return "Not set";
-  const d=v.toDate?v.toDate():new Date(v);
-  return d.toLocaleString();
-}
-
-function childId(child,index) {
-  return child.childId || `child_${index}`;
-}
-
-function childLabel(c) {
-  return `${c.firstName||""} ${c.lastName||""}`.trim();
-}
-
-function isApproved(f) {
-  return !!f && (f.approved===true || f.status==="approved");
-}
-
-/* AUTHENTICATION */
-
-async function login() {
-  const email=document.getElementById("email").value.trim();
-  const password=document.getElementById("password").value;
-
-  try {
-    await auth.signInWithEmailAndPassword(email,password);
-  } catch(e) {
-    showMessage("loginMessage",e.message,"error");
-  }
-}
-
-async function createAccount() {
-  const email=document.getElementById("email").value.trim();
-  const password=document.getElementById("password").value;
-
-  if(!email || password.length<6) {
-    showMessage("loginMessage","Enter an email and a password of at least 6 characters.","error");
-    return;
-  }
-
-  const parentFirstName=prompt("Parent first name:");
-  if(!parentFirstName?.trim()) return;
-
-  const parentLastName=prompt("Parent last name:");
-  if(!parentLastName?.trim()) return;
-
-  const familyName=prompt("Family name:",parentLastName);
-  if(!familyName?.trim()) return;
-
-  const phone=prompt("Phone number:");
-  if(phone===null) return;
-
+async function login(){const email=document.getElementById("email").value.trim(),password=document.getElementById("password").value;try{await auth.signInWithEmailAndPassword(email,password);}catch(e){showMessage("loginMessage",e.message,"error");}}
+async function createAccount(){
+  const email=document.getElementById("email").value.trim(),password=document.getElementById("password").value;
+  if(!email||password.length<6){showMessage("loginMessage","Enter an email and a password of at least 6 characters.","error");return;}
+  const parentFirstName=prompt("Parent first name:");if(!parentFirstName?.trim())return;
+  const parentLastName=prompt("Parent last name:");if(!parentLastName?.trim())return;
+  const familyName=prompt("Family name:",parentLastName);if(!familyName?.trim())return;
+  const phone=prompt("Phone number:");if(phone===null)return;
   const count=Number(prompt("How many children are you registering?"));
-  if(!Number.isInteger(count)||count<1||count>20) {
-    alert("Enter a number from 1 to 20.");
-    return;
-  }
-
+  if(!Number.isInteger(count)||count<1||count>20){alert("Enter a number from 1 to 20.");return;}
   const children=[];
-
-  for(let i=0;i<count;i++) {
-    const firstName=prompt(`Child ${i+1} first name:`);
-    if(!firstName?.trim()) return;
-
-    const lastName=prompt(`Child ${i+1} last name:`);
-    if(!lastName?.trim()) return;
-
-    const age=Number(prompt(`Child ${i+1} age:`));
-    if(!Number.isInteger(age)||age<1||age>25) {
-      alert("Enter a valid age.");
-      return;
-    }
-
-    children.push({
-      childId:`c_${Date.now()}_${i}`,
-      firstName:firstName.trim(),
-      lastName:lastName.trim(),
-      age
-    });
+  for(let i=0;i<count;i++){
+    const firstName=prompt(`Child ${i+1} first name:`);if(!firstName?.trim())return;
+    const lastName=prompt(`Child ${i+1} last name:`);if(!lastName?.trim())return;
+    const age=Number(prompt(`Child ${i+1} age:`));if(!Number.isInteger(age)||age<1||age>25){alert("Enter a valid age.");return;}
+    children.push({childId:`c_${Date.now()}_${i}`,firstName:firstName.trim(),lastName:lastName.trim(),age});
   }
-
-  try {
+  try{
     const result=await auth.createUserWithEmailAndPassword(email,password);
-
     await db.collection("families").doc(result.user.uid).set({
-      parentFirstName:parentFirstName.trim(),
-      parentLastName:parentLastName.trim(),
-      familyName:familyName.trim(),
-      phone:phone.trim(),
-      email,
-      children,
-      status:"pending",
-      approved:false,
-      returningFamily:false,
-      createdAt:SERVER_TIME()
+      parentFirstName:parentFirstName.trim(),parentLastName:parentLastName.trim(),familyName:familyName.trim(),
+      phone:phone.trim(),email,children,status:"pending",approved:false,returningFamily:false,createdAt:SERVER_TIME()
     });
-
     showMessage("loginMessage","Your family account has been created and is awaiting administrator approval.","success");
     await loadUserRole();
-
-  } catch(e) {
-    showMessage("loginMessage",e.message,"error");
-  }
+  }catch(e){showMessage("loginMessage",e.message,"error");}
 }
-
-async function logout() {
-  await auth.signOut();
-}
-
-auth.onAuthStateChanged(async user => {
-  currentUser=user;
-  currentRole=null;
-  currentFamily=null;
-
-  if(!user) {
-    document.getElementById("loginScreen").classList.remove("hidden");
-    document.getElementById("appScreen").classList.add("hidden");
-    return;
-  }
-
-  document.getElementById("loginScreen").classList.add("hidden");
-  document.getElementById("appScreen").classList.remove("hidden");
+async function logout(){await auth.signOut();}
+auth.onAuthStateChanged(async user=>{
+  currentUser=user;currentRole=null;currentFamily=null;
+  if(!user){document.getElementById("loginScreen").classList.remove("hidden");document.getElementById("appScreen").classList.add("hidden");return;}
+  document.getElementById("loginScreen").classList.add("hidden");document.getElementById("appScreen").classList.remove("hidden");
   document.getElementById("userEmail").textContent=user.email||"";
-
   await loadUserRole();
 });
-
-async function loadUserRole() {
-  if(!currentUser) return;
-
-  try {
-    const uid=currentUser.uid;
-    const admin=await db.collection("admins").doc(uid).get();
-
-    if(admin.exists && admin.data().active===true) {
-      currentRole="admin";
-      showDashboard();
-      return;
-    }
-
+async function loadUserRole(){
+  if(!currentUser)return;
+  try{
+    const uid=currentUser.uid,admin=await db.collection("admins").doc(uid).get();
+    if(admin.exists&&admin.data().active!==false){currentRole="admin";showDashboard();return;}
     const teacher=await db.collection("teachers").doc(uid).get();
-
-    if(teacher.exists && teacher.data().active===true) {
-      currentRole="teacher";
-      showDashboard();
-      return;
-    }
-
+    if(teacher.exists&&teacher.data().active===true){currentRole="teacher";showDashboard();return;}
     const family=await db.collection("families").doc(uid).get();
-
-    if(family.exists) {
+    if(family.exists){
       currentFamily=family.data();
-
-      if(!isApproved(currentFamily)) {
+      if(!isApproved(currentFamily)){
         document.getElementById("dashboardTitle").textContent="Account Pending Approval";
         document.getElementById("navigation").innerHTML="";
-        setContent(`
-          <div class="card">
-            <h2>Welcome to Anchor + Aspen</h2>
-            <p>Your family account is awaiting administrator approval. You will be able to access the portal once it is approved.</p>
-          </div>
-        `);
+        setContent(`<div class="card"><h2>Welcome to Anchor + Aspen</h2><p>Your family account is awaiting administrator approval. You will be able to access the portal once it is approved.</p></div>`);
         return;
       }
-
-      currentRole="family";
-      showDashboard();
-      return;
+      currentRole="family";showDashboard();return;
     }
-
-    setContent(`
-      <div class="card">
-        <h2>Account Not Set Up</h2>
-        <p>Please contact an administrator.</p>
-      </div>
-    `);
-
-  } catch(e) {
-    setContent(`<div class="notice error">Unable to load your account. ${escapeHTML(e.message)}</div>`);
-  }
+    setContent(`<div class="card"><h2>Account Not Set Up</h2><p>Please contact an administrator.</p></div>`);
+  }catch(e){setContent(`<div class="notice error">Unable to load your account. ${escapeHTML(e.message)}</div>`);}
 }
-
-/* DASHBOARD NAVIGATION */
-
-function showDashboard() {
+function showDashboard(){
   const nav=document.getElementById("navigation");
-
-  if(currentRole==="family") {
+  if(currentRole==="family"){
     document.getElementById("dashboardTitle").textContent="Family Dashboard";
-    nav.innerHTML=`
-      <button onclick="showPage('home')">Home</button>
-      <button onclick="showPage('profile')">Family Profile</button>
-      <button onclick="showPage('students')">My Students</button>
-      <button onclick="showPage('classes')">Classes</button>
-      <button onclick="showPage('registrations')">My Registrations</button>
-      <button onclick="showPage('announcements')">Announcements</button>
-    `;
-  } else if(currentRole==="teacher") {
+    nav.innerHTML=`<button onclick="showPage('home')">Home</button><button onclick="showPage('profile')">Family Profile</button><button onclick="showPage('students')">My Students</button><button onclick="showPage('classes')">Classes</button><button onclick="showPage('registrations')">My Registrations</button><button onclick="showPage('announcements')">Announcements</button>`;
+  }else if(currentRole==="teacher"){
     document.getElementById("dashboardTitle").textContent="Teacher Dashboard";
-    nav.innerHTML=`
-      <button onclick="showPage('home')">Home</button>
-      <button onclick="showPage('myclasses')">My Classes</button>
-      <button onclick="showPage('attendance')">Attendance</button>
-      <button onclick="showPage('announcements')">Announcements</button>
-    `;
-  } else {
+    nav.innerHTML=`<button onclick="showPage('home')">Home</button><button onclick="showPage('myclasses')">My Classes</button><button onclick="showPage('attendance')">Attendance</button><button onclick="showPage('announcements')">Announcements</button>`;
+  }else{
     document.getElementById("dashboardTitle").textContent="Administrator Dashboard";
-    nav.innerHTML=`
-      <button onclick="showPage('home')">Overview</button>
-      <button onclick="showPage('families')">Families</button>
-      <button onclick="showPage('classes')">Classes</button>
-      <button onclick="showPage('registrations')">Registrations</button>
-      <button onclick="showPage('teachers')">Teachers</button>
-      <button onclick="showPage('attendance')">Attendance</button>
-      <button onclick="showPage('announcements')">Announcements</button>
-      <button onclick="showPage('settings')">Registration Settings</button>
-    `;
+    nav.innerHTML=`<button onclick="showPage('home')">Overview</button><button onclick="showPage('families')">Families</button><button onclick="showPage('classes')">Classes</button><button onclick="showPage('registrations')">Registrations</button><button onclick="showPage('teachers')">Teachers</button><button onclick="showPage('attendance')">Attendance</button><button onclick="showPage('announcements')">Announcements</button><button onclick="showPage('settings')">Registration Settings</button>`;
   }
-
   showPage("home");
 }
-
-async function showPage(page) {
-  currentPage=page;
-  const content=document.getElementById("dashboardContent");
-  content.innerHTML=`<div class="card">Loading...</div>`;
-
-  try {
-    const pages={
-      home:homePage,
-      profile:profilePage,
-      students:studentsPage,
-      classes:classesPage,
-      registrations:registrationsPage,
-      announcements:announcementsPage,
-      families:familiesPage,
-      teachers:teachersPage,
-      myclasses:teacherClassesPage,
-      attendance:attendancePage,
-      settings:registrationSettingsPage
-    };
-
-    if(!pages[page]) throw new Error("Page not found.");
+async function showPage(page){
+  currentPage=page;const content=document.getElementById("dashboardContent");content.innerHTML=`<div class="card">Loading...</div>`;
+  try{
+    const pages={home:homePage,profile:profilePage,students:studentsPage,classes:classesPage,registrations:registrationsPage,
+      announcements:announcementsPage,families:familiesPage,teachers:teachersPage,myclasses:teacherClassesPage,
+      attendance:attendancePage,settings:registrationSettingsPage};
+    if(!pages[page])throw new Error("Page not found.");
     await pages[page](content);
-
-  } catch(e) {
-    content.innerHTML=`<div class="notice error">${escapeHTML(e.message)}</div>`;
+  }catch(e){content.innerHTML=`<div class="notice error">${escapeHTML(e.message)}</div>`;}
+}
+async function homePage(content){
+  if(currentRole==="family"){
+    const kids=(currentFamily.children||[]).length,regs=await db.collection("registrations").where("familyId","==",currentUser.uid).get();
+    content.innerHTML=`<div class="grid"><div class="stat"><strong>${kids}</strong>Students</div><div class="stat"><strong>${regs.size}</strong>Registrations</div></div><div class="card"><h2>Welcome, ${escapeHTML(currentFamily.parentFirstName||"Anchor + Aspen Family")}</h2><p>Use the portal to manage your family information and class registrations.</p><div class="notice">Day-to-day communication will continue through our family communication platform.</div></div>`;
+  }else if(currentRole==="teacher"){
+    content.innerHTML=`<div class="card"><h2>Welcome, Teacher!</h2><p>View your assigned classes and record attendance.</p></div>`;
+  }else{
+    const [families,classes,regs]=await Promise.all([db.collection("families").get(),db.collection("classes").get(),db.collection("registrations").get()]);
+    content.innerHTML=`<div class="grid"><div class="stat"><strong>${families.size}</strong>Family Accounts</div><div class="stat"><strong>${classes.size}</strong>Classes</div><div class="stat"><strong>${regs.size}</strong>Registrations</div></div><div class="card"><h2>Administrator Overview</h2><p>Manage families, teachers, classes, registration, and attendance.</p></div>`;
   }
 }
-
-/* HOME */
-
-async function homePage(content) {
-  if(currentRole==="family") {
-    const kids=(currentFamily.children||[]).length;
-    const regs=await db.collection("registrations")
-      .where("familyId","==",currentUser.uid).get();
-
-    content.innerHTML=`
-      <div class="grid">
-        <div class="stat"><strong>${kids}</strong>Students</div>
-        <div class="stat"><strong>${regs.size}</strong>Registrations</div>
-      </div>
-      <div class="card">
-        <h2>Welcome, ${escapeHTML(currentFamily.parentFirstName||"Anchor + Aspen Family")}</h2>
-        <p>Use the portal to manage your family information and class registrations.</p>
-        <div class="notice">Day-to-day communication will continue through our family communication platform.</div>
-      </div>
-    `;
-
-  } else if(currentRole==="teacher") {
-    content.innerHTML=`
-      <div class="card">
-        <h2>Welcome, Teacher!</h2>
-        <p>View your assigned classes and record attendance.</p>
-      </div>
-    `;
-
-  } else {
-    const [families,classes,regs]=await Promise.all([
-      db.collection("families").get(),
-      db.collection("classes").get(),
-      db.collection("registrations").get()
-    ]);
-
-    content.innerHTML=`
-      <div class="grid">
-        <div class="stat"><strong>${families.size}</strong>Family Accounts</div>
-        <div class="stat"><strong>${classes.size}</strong>Classes</div>
-        <div class="stat"><strong>${regs.size}</strong>Registrations</div>
-      </div>
-      <div class="card">
-        <h2>Administrator Overview</h2>
-        <p>Manage families, teachers, classes, registration, and attendance.</p>
-      </div>
-    `;
-  }
-}
-
-/* FAMILY PROFILE */
-
-async function profilePage(content) {
+async function profilePage(content){
   const f=(await db.collection("families").doc(currentUser.uid).get()).data()||{};
-
-  content.innerHTML=`
-    <div class="card">
-      <h2>Family Profile</h2>
-      <label>Parent First Name</label>
-      <input id="parentFirstName" value="${escapeHTML(f.parentFirstName||"")}">
-      <label>Parent Last Name</label>
-      <input id="parentLastName" value="${escapeHTML(f.parentLastName||"")}">
-      <label>Family Name</label>
-      <input id="familyName" value="${escapeHTML(f.familyName||"")}">
-      <label>Email</label>
-      <input value="${escapeHTML(currentUser.email)}" disabled>
-      <label>Phone</label>
-      <input id="phone" value="${escapeHTML(f.phone||"")}">
-      <button onclick="saveProfile()">Save Profile</button>
-      <div id="profileMessage"></div>
-    </div>
-  `;
+  content.innerHTML=`<div class="card"><h2>Family Profile</h2><label>Parent First Name</label><input id="parentFirstName" value="${escapeHTML(f.parentFirstName||"")}"><label>Parent Last Name</label><input id="parentLastName" value="${escapeHTML(f.parentLastName||"")}"><label>Family Name</label><input id="familyName" value="${escapeHTML(f.familyName||"")}"><label>Email</label><input value="${escapeHTML(currentUser.email)}" disabled><label>Phone</label><input id="phone" value="${escapeHTML(f.phone||"")}"><button onclick="saveProfile()">Save Profile</button><div id="profileMessage"></div></div>`;
 }
-
-async function saveProfile() {
-  try {
-    await db.collection("families").doc(currentUser.uid).update({
-      parentFirstName:document.getElementById("parentFirstName").value.trim(),
-      parentLastName:document.getElementById("parentLastName").value.trim(),
-      familyName:document.getElementById("familyName").value.trim(),
-      phone:document.getElementById("phone").value.trim()
-    });
-
-    currentFamily=(await db.collection("families").doc(currentUser.uid).get()).data();
-    showMessage("profileMessage","Your profile has been saved.","success");
-
-  } catch(e) {
-    showMessage("profileMessage",e.message,"error");
-  }
+async function saveProfile(){
+  await db.collection("families").doc(currentUser.uid).update({parentFirstName:document.getElementById("parentFirstName").value.trim(),parentLastName:document.getElementById("parentLastName").value.trim(),familyName:document.getElementById("familyName").value.trim(),phone:document.getElementById("phone").value.trim()});
+  currentFamily=(await db.collection("families").doc(currentUser.uid).get()).data();showMessage("profileMessage","Your profile has been saved.","success");
 }
-
-/* FAMILY STUDENTS */
-
-async function studentsPage(content) {
-  const f=(await db.collection("families").doc(currentUser.uid).get()).data()||{};
-  const kids=f.children||[];
-
-  let html=`
-    <div class="card">
-      <h2>My Students</h2>
-      <p>Children listed here are attached to your family account.</p>
-      <label>First Name</label>
-      <input id="kidFirst" placeholder="First name">
-      <label>Last Name</label>
-      <input id="kidLast" placeholder="Last name">
-      <label>Age</label>
-      <input id="kidAge" type="number" min="1" max="25">
-      <button onclick="addMyChild()">Add Student</button>
-    </div>
-    <div class="card">
-      <h2>Student List</h2>
-  `;
-
-  kids.forEach((c,i)=>{
-    html+=`
-      <div class="item">
-        <h3>${escapeHTML(childLabel(c))}</h3>
-        <p>Age: ${escapeHTML(c.age)}</p>
-        <button class="light" onclick="editMyChild(${i})">Edit</button>
-      </div>
-    `;
-  });
-
+async function studentsPage(content){
+  const f=(await db.collection("families").doc(currentUser.uid).get()).data()||{},kids=f.children||[];
+  let html=`<div class="card"><h2>My Students</h2><p>Children listed here are attached to your family account.</p><label>First Name</label><input id="kidFirst" placeholder="First name"><label>Last Name</label><input id="kidLast" placeholder="Last name"><label>Age</label><input id="kidAge" type="number" min="1" max="25"><button onclick="addMyChild()">Add Student</button></div><div class="card"><h2>Student List</h2>`;
+  kids.forEach((c,i)=>html+=`<div class="item"><h3>${escapeHTML(childLabel(c))}</h3><p>Age: ${escapeHTML(c.age)}</p><button class="light" onclick="editMyChild(${i})">Edit</button></div>`);
   content.innerHTML=html+`</div>`;
 }
-
-async function addMyChild() {
-  const firstName=document.getElementById("kidFirst").value.trim();
-  const lastName=document.getElementById("kidLast").value.trim();
-  const age=Number(document.getElementById("kidAge").value);
-
-  if(!firstName||!lastName||!Number.isInteger(age)||age<1||age>25) {
-    alert("Enter a first name, last name, and valid age.");
-    return;
-  }
-
-  try {
-    const ref=db.collection("families").doc(currentUser.uid);
-    const snap=await ref.get();
-    const kids=snap.data().children||[];
-
-    kids.push({
-      childId:`c_${Date.now()}`,
-      firstName,
-      lastName,
-      age
-    });
-
-    await ref.update({children:kids});
-    currentFamily=(await ref.get()).data();
-    showPage("students");
-
-  } catch(e) {
-    alert(e.message);
-  }
+async function addMyChild(){
+  const firstName=document.getElementById("kidFirst").value.trim(),lastName=document.getElementById("kidLast").value.trim(),age=Number(document.getElementById("kidAge").value);
+  if(!firstName||!lastName||!Number.isInteger(age)||age<1||age>25){alert("Enter a first name, last name, and valid age.");return;}
+  const ref=db.collection("families").doc(currentUser.uid),snap=await ref.get(),kids=snap.data().children||[];
+  kids.push({childId:`c_${Date.now()}`,firstName,lastName,age});await ref.update({children:kids});currentFamily=snap.data();showPage("students");
 }
-
-async function editMyChild(i) {
-  const ref=db.collection("families").doc(currentUser.uid);
-  const snap=await ref.get();
-  const kids=snap.data().children||[];
-  const c=kids[i];
-
-  if(!c) return;
-
-  const firstName=prompt("First name:",c.firstName||"");
-  if(firstName===null) return;
-
-  const lastName=prompt("Last name:",c.lastName||"");
-  if(lastName===null) return;
-
-  const age=Number(prompt("Age:",c.age||""));
-
-  if(!firstName.trim()||!lastName.trim()||!Number.isInteger(age)||age<1||age>25) {
-    alert("Enter a valid name and age.");
-    return;
-  }
-
-  kids[i]={
-    ...c,
-    firstName:firstName.trim(),
-    lastName:lastName.trim(),
-    age
-  };
-
-  try {
-    await ref.update({children:kids});
-    currentFamily=(await ref.get()).data();
-    showPage("students");
-  } catch(e) {
-    alert(e.message);
-  }
+async function editMyChild(i){
+  const ref=db.collection("families").doc(currentUser.uid),snap=await ref.get(),kids=snap.data().children||[],c=kids[i];if(!c)return;
+  const firstName=prompt("First name:",c.firstName||"");if(firstName===null)return;
+  const lastName=prompt("Last name:",c.lastName||"");if(lastName===null)return;
+  const age=Number(prompt("Age:",c.age||""));if(!firstName.trim()||!lastName.trim()||!Number.isInteger(age)||age<1||age>25){alert("Enter a valid name and age.");return;}
+  kids[i]={...c,firstName:firstName.trim(),lastName:lastName.trim(),age};await ref.update({children:kids});showPage("students");
 }
-
-/* CLASSES */
-
-async function classesPage(content) {
-  const query=currentRole==="teacher"
-    ?db.collection("classes").where("teacherUid","==",currentUser.uid)
-    :db.collection("classes");
-
-  const snap=await query.get();
-  const teachers=currentRole==="admin"
-    ?await db.collection("teachers").get()
-    :null;
-
-  const teacherOptions=teachers
-    ?teachers.docs.filter(d=>d.data().active===true)
-      .map(d=>`<option value="${escapeHTML(d.id)}">${escapeHTML(d.data().name||d.data().email||d.id)}</option>`)
-      .join("")
-    :"";
-
-  let html=`
-    <div class="card">
-      <h2>${currentRole==="admin"?"Manage Classes":"Available Classes"}</h2>
-  `;
-
-  if(currentRole==="admin") {
-    html+=`
-      <h3>Add a Class</h3>
-      <label>Class Name</label>
-      <input id="newClassName">
-      <label>Description</label>
-      <textarea id="newClassDescription"></textarea>
-      <div class="row">
-        <div><label>Minimum Age</label><input id="newClassMin" type="number" min="1"></div>
-        <div><label>Maximum Age</label><input id="newClassMax" type="number" min="1"></div>
-        <div><label>Capacity</label><input id="newClassCapacity" type="number" min="1"></div>
-      </div>
-      <label>Assigned Teacher</label>
-      <select id="newClassTeacher">
-        <option value="">Unassigned</option>
-        ${teacherOptions}
-      </select>
-      <button onclick="addClass()">Create Class</button>
-      <hr>
-    `;
-  }
-
+async function classesPage(content){
+  const query=currentRole==="teacher"?db.collection("classes").where("teacherUid","==",currentUser.uid):db.collection("classes");
+  const snap=await query.get(),teachers=currentRole==="admin"?await db.collection("teachers").get():null;
+  const teacherOptions=teachers?teachers.docs.filter(d=>d.data().active===true).map(d=>`<option value="${d.id}">${escapeHTML(d.data().name||d.data().email||d.id)}</option>`).join(""):"";
+  let html=`<div class="card"><h2>${currentRole==="admin"?"Manage Classes": "Available Classes"}</h2>`;
+  if(currentRole==="admin")html+=`<h3>Add a Class</h3><label>Class Name</label><input id="newClassName"><label>Description</label><textarea id="newClassDescription"></textarea><div class="row"><div><label>Minimum Age</label><input id="newClassMin" type="number" min="1"></div><div><label>Maximum Age</label><input id="newClassMax" type="number" min="1"></div><div><label>Capacity</label><input id="newClassCapacity" type="number" min="1"></div></div><label>Assigned Teacher</label><select id="newClassTeacher"><option value="">Unassigned</option>${teacherOptions}</select><button onclick="addClass()">Create Class</button><hr>`;
   snap.forEach(doc=>{
     const c=doc.data();
-
-    html+=`
-      <div class="item">
-        <h3>${escapeHTML(c.name)}</h3>
-        <p>${escapeHTML(c.description||"")}</p>
-        <p class="small">
-          Ages ${escapeHTML(c.minAge)}–${escapeHTML(c.maxAge)}
-          · Capacity ${escapeHTML(c.capacity)}
-          · Enrolled ${escapeHTML(c.enrolledCount||0)}
-          · ${c.active===false?"Inactive":"Active"}
-        </p>
-    `;
-
-    if(currentRole==="family"&&c.active!==false) {
-      html+=`<button onclick="registerForClass('${doc.id}')">Register a Student</button>`;
-    }
-
-    if(currentRole==="admin") {
-      html+=`
-        <button class="light" onclick="editClass('${doc.id}')">Edit Class</button>
-        <button class="danger" onclick="toggleClass('${doc.id}',${c.active!==false})">
-          ${c.active===false?"Activate":"Deactivate"}
-        </button>
-      `;
-    }
-
+    html+=`<div class="item"><h3>${escapeHTML(c.name)}</h3><p>${escapeHTML(c.description||"")}</p><p class="small">Ages ${escapeHTML(c.minAge)}–${escapeHTML(c.maxAge)} · Capacity ${escapeHTML(c.capacity)} · Enrolled ${escapeHTML(c.enrolledCount||0)} · ${c.active===false?"Inactive":"Active"}</p>`;
+    if(currentRole==="family"&&c.active!==false)html+=`<button onclick="registerForClass('${doc.id}')">Register a Student</button>`;
+    if(currentRole==="admin")html+=`<button class="light" onclick="editClass('${doc.id}')">Edit Class</button><button class="danger" onclick="toggleClass('${doc.id}',${c.active!==false})">${c.active===false?"Activate":"Deactivate"}</button>`;
     html+=`</div>`;
   });
-
   content.innerHTML=html+`</div>`;
 }
-
-async function addClass() {
-  const name=document.getElementById("newClassName").value.trim();
-  const description=document.getElementById("newClassDescription").value.trim();
-  const minAge=Number(document.getElementById("newClassMin").value);
-  const maxAge=Number(document.getElementById("newClassMax").value);
-  const capacity=Number(document.getElementById("newClassCapacity").value);
-  const teacherUid=document.getElementById("newClassTeacher").value||null;
-
-  if(!name||!Number.isInteger(minAge)||minAge<1||
-     !Number.isInteger(maxAge)||maxAge<minAge||
-     !Number.isInteger(capacity)||capacity<1) {
-    alert("Complete the class information correctly.");
-    return;
-  }
-
-  try {
-    await db.collection("classes").add({
-      name,description,minAge,maxAge,capacity,
-      enrolledCount:0,
-      active:true,
-      teacherUid,
-      createdAt:SERVER_TIME()
-    });
-
-    showPage("classes");
-  } catch(e) {
-    alert(e.message);
-  }
+async function addClass(){
+  const name=document.getElementById("newClassName").value.trim(),description=document.getElementById("newClassDescription").value.trim(),minAge=Number(document.getElementById("newClassMin").value),maxAge=Number(document.getElementById("newClassMax").value),capacity=Number(document.getElementById("newClassCapacity").value),teacherUid=document.getElementById("newClassTeacher").value||null;
+  if(!name||!Number.isInteger(minAge)||minAge<1||!Number.isInteger(maxAge)||maxAge<minAge||!Number.isInteger(capacity)||capacity<1){alert("Complete the class information correctly.");return;}
+  await db.collection("classes").add({name,description,minAge,maxAge,capacity,enrolledCount:0,active:true,teacherUid,createdAt:SERVER_TIME()});showPage("classes");
 }
-
-async function editClass(id) {
-  const ref=db.collection("classes").doc(id);
-  const s=await ref.get();
-  const c=s.data();
-
-  if(!c) return;
-
-  const name=prompt("Class name:",c.name||"");
-  if(name===null) return;
-
-  const description=prompt("Description:",c.description||"");
-  if(description===null) return;
-
-  const capacity=Number(prompt("Capacity:",c.capacity));
-
-  if(!Number.isInteger(capacity)||capacity<(c.enrolledCount||0)) {
-    alert("Capacity must be a whole number at least as large as current enrollment.");
-    return;
-  }
-
-  const teachers=await db.collection("teachers").get();
-  const list=teachers.docs.filter(d=>d.data().active===true);
-  const options=list.map(d=>`${d.id}: ${d.data().name||d.data().email||"Teacher"}`).join("\n");
-
-  const teacherUid=prompt(
-    "Enter the teacher UID to assign, or leave blank for unassigned:\n"+options,
-    c.teacherUid||""
-  );
-
-  if(teacherUid===null) return;
-
-  try {
-    await ref.update({
-      name:name.trim(),
-      description,
-      capacity,
-      teacherUid:teacherUid.trim()||null
-    });
-
-    showPage("classes");
-  } catch(e) {
-    alert(e.message);
-  }
+async function editClass(id){
+  const ref=db.collection("classes").doc(id),s=await ref.get(),c=s.data();if(!c)return;
+  const name=prompt("Class name:",c.name||"");if(name===null)return;
+  const description=prompt("Description:",c.description||"");if(description===null)return;
+  const capacity=Number(prompt("Capacity:",c.capacity));if(!Number.isInteger(capacity)||capacity<(c.enrolledCount||0)){alert("Capacity must be a whole number at least as large as current enrollment.");return;}
+  const teachers=await db.collection("teachers").get(),list=teachers.docs.filter(d=>d.data().active===true),options=list.map(d=>`${d.id}: ${d.data().name||d.data().email||"Teacher"}`).join("\n");
+  const teacherUid=prompt("Enter the teacher UID to assign, or leave blank for unassigned:\n"+options,c.teacherUid||"");if(teacherUid===null)return;
+  await ref.update({name:name.trim(),description,capacity,teacherUid:teacherUid.trim()||null});showPage("classes");
 }
+async function toggleClass(id,isActive){if(!confirm(isActive?"Deactivate this class?":"Activate this class?"))return;await db.collection("classes").doc(id).update({active:!isActive});showPage("classes");}
 
-async function toggleClass(id,isActive) {
-  if(!confirm(isActive?"Deactivate this class?":"Activate this class?")) return;
-
-  try {
-    await db.collection("classes").doc(id).update({active:!isActive});
-    showPage("classes");
-  } catch(e) {
-    alert(e.message);
-  }
-}
-
-/* REGISTRATION WINDOWS */
-
-async function registrationWindowStatus(family) {
-  const s=await db.collection("settings").doc("registration").get();
-
-  if(!s.exists) {
-    return {allowed:false,message:"Registration has not been opened by an administrator."};
-  }
-
-  const x=s.data();
-  const now=Date.now();
-  const priority=x.priorityOpenAt?.toDate?.().getTime();
-  const general=x.generalOpenAt?.toDate?.().getTime();
-  const close=x.closeAt?.toDate?.().getTime();
-
-  if(x.enabled!==true) {
-    return {allowed:false,message:"Registration is currently closed."};
-  }
-
-  if(close&&now>close) {
-    return {allowed:false,message:"The registration deadline has passed."};
-  }
-
+async function registrationWindowStatus(family){
+  const s=await db.collection("settings").doc("registration").get();if(!s.exists)return {allowed:false,message:"Registration has not been opened by an administrator."};
+  const x=s.data(),now=Date.now(),priority=x.priorityOpenAt?.toDate?.().getTime(),general=x.generalOpenAt?.toDate?.().getTime(),close=x.closeAt?.toDate?.().getTime();
+  if(x.enabled!==true)return {allowed:false,message:"Registration is currently closed."};
+  if(close&&now>close)return {allowed:false,message:"The registration deadline has passed."};
   const returning=family.returningFamily===true;
-
-  if(returning&&priority&&now>=priority) {
-    return {allowed:true,message:"Returning-family registration is open."};
-  }
-
-  if(general&&now>=general) {
-    return {allowed:true,message:"General registration is open."};
-  }
-
-  return {
-    allowed:false,
-    message:returning
-      ?"Returning-family registration has not opened yet."
-      :"General registration has not opened yet."
-  };
+  if(returning&&priority&&now>=priority)return {allowed:true,message:"Returning-family registration is open."};
+  if(general&&now>=general)return {allowed:true,message:"General registration is open."};
+  return {allowed:false,message:returning?"Returning-family registration has not opened yet.":"General registration has not opened yet."};
 }
-
-/* REGISTER A STUDENT */
-
-async function registerForClass(classId) {
-  try {
-    const familyRef=db.collection("families").doc(currentUser.uid);
-    const classRef=db.collection("classes").doc(classId);
-
-    const familySnap=await familyRef.get();
-
-    if(!familySnap.exists) throw new Error("Family account not found.");
-
-    const family=familySnap.data();
-
-    if(!isApproved(family)) throw new Error("Your family account is not approved.");
-
-    const children=family.children||[];
-
-    if(!children.length) {
-      throw new Error("Please add your children to your family account first.");
-    }
-
-    const windowStatus=await registrationWindowStatus(family);
-
-    if(!windowStatus.allowed) throw new Error(windowStatus.message);
-
-    const list=children.map((c,i)=>
-      `${i+1}. ${childLabel(c)} — Age ${c.age}`
-    ).join("\n");
-
-    const choice=prompt(
-      "Which student would you like to register?\n\n"+
-      list+
-      "\n\nEnter the student's number:"
-    );
-
-    if(choice===null) return;
-
-    const i=Number(choice)-1;
-
-    if(!Number.isInteger(i)||i<0||i>=children.length) {
-      throw new Error("Choose a valid student number.");
-    }
-
-    const student=children[i];
-    const sid=childId(student,i);
-    const studentId=`${currentUser.uid}_${sid}`;
-    const registrationId=`${currentUser.uid}__${sid}__${classId}`;
-
-    const regRef=db.collection("registrations").doc(registrationId);
-    const settingsRef=db.collection("settings").doc("registration");
-
+async function registerForClass(classId){
+  try{
+    const familyRef=db.collection("families").doc(currentUser.uid),classRef=db.collection("classes").doc(classId);
+    const familySnap=await familyRef.get();if(!familySnap.exists)throw new Error("Family account not found.");
+    const family=familySnap.data();if(!isApproved(family))throw new Error("Your family account is not approved.");
+    const children=family.children||[];if(!children.length)throw new Error("Please add your children to your family account first.");
+    const list=children.map((c,i)=>`${i+1}. ${childLabel(c)} — Age ${c.age}`).join("\n");
+    const choice=prompt("Which student would you like to register?\n\n"+list+"\n\nEnter the student's number:");
+    if(choice===null)return;const i=Number(choice)-1;if(!Number.isInteger(i)||i<0||i>=children.length)throw new Error("Choose a valid student number.");
+    const student=children[i],sid=childId(student,i),studentId=`${currentUser.uid}_${sid}`,registrationId=`${currentUser.uid}__${sid}__${classId}`;
+    const regRef=db.collection("registrations").doc(registrationId),settingsRef=db.collection("settings").doc("registration");
     await db.runTransaction(async tx=>{
-      const [f,c,r,s]=await Promise.all([
-        tx.get(familyRef),
-        tx.get(classRef),
-        tx.get(regRef),
-        tx.get(settingsRef)
-      ]);
-
-      if(!f.exists||!isApproved(f.data())) {
-        throw new Error("Your family account is not approved.");
-      }
-
-      const freshChildren=f.data().children||[];
-
-      const stillListed=freshChildren.some(ch=>
-        childId(ch,freshChildren.indexOf(ch))===sid
-      );
-
-      if(!stillListed) {
-        throw new Error("That student is no longer on your family account. Refresh and try again.");
-      }
-
-      if(r.exists) {
-        throw new Error("This student already has a registration for this class.");
-      }
-
-      if(!c.exists) throw new Error("Class not found.");
-
-      const cl=c.data();
-
-      if(cl.active!==true) throw new Error("This class is not open.");
-
-      if(student.age<cl.minAge||student.age>cl.maxAge) {
-        throw new Error("This student does not meet the class age requirements.");
-      }
-
-      if(!s.exists) throw new Error("Registration has not been configured.");
-
-      const w=s.data();
-      const now=Date.now();
-      const p=w.priorityOpenAt?.toDate?.().getTime();
-      const g=w.generalOpenAt?.toDate?.().getTime();
-      const end=w.closeAt?.toDate?.().getTime();
-
-      if(w.enabled!==true||(end&&now>end)) {
-        throw new Error("Registration is closed.");
-      }
-
+      const [f,c,r,s]=await Promise.all([tx.get(familyRef),tx.get(classRef),tx.get(regRef),tx.get(settingsRef)]);
+      if(!f.exists||!isApproved(f.data()))throw new Error("Your family account is not approved.");
+      const freshChildren=f.data().children||[];if(!freshChildren.some(ch=>JSON.stringify(ch)===JSON.stringify(student)))throw new Error("That student is no longer on your family account. Refresh and try again.");
+      if(r.exists)throw new Error("This student already has a registration for this class.");
+      if(!c.exists)throw new Error("Class not found.");const cl=c.data();
+      if(cl.active!==true)throw new Error("This class is not open.");
+      if(student.age<cl.minAge||student.age>cl.maxAge)throw new Error("This student does not meet the class age requirements.");
+      if(!s.exists)throw new Error("Registration has not been configured.");
+      const w=s.data(),now=Date.now(),p=w.priorityOpenAt?.toDate?.().getTime(),g=w.generalOpenAt?.toDate?.().getTime(),end=w.closeAt?.toDate?.().getTime();
+      if(w.enabled!==true||(end&&now>end))throw new Error("Registration is closed.");
       const returning=f.data().returningFamily===true;
-
-      if(!(returning&&p&&now>=p)&&!(g&&now>=g)) {
-        throw new Error(
-          returning
-            ?"Returning-family registration has not opened yet."
-            :"General registration has not opened yet."
-        );
-      }
-
-      const enrolled=Number(cl.enrolledCount||0);
-      const status=enrolled<Number(cl.capacity)?"registered":"waitlisted";
-
-      tx.set(regRef,{
-        familyId:currentUser.uid,
-        studentId,
-        studentIndex:i,
-        student:student,
-        studentName:childLabel(student),
-        studentAge:student.age,
-        classId,
-        className:cl.name,
-        teacherUid:cl.teacherUid||null,
-        status,
-        createdAt:SERVER_TIME()
-      });
-
-      if(status==="registered") {
-        tx.update(classRef,{
-          enrolledCount:enrolled+1,
-          lastRegistrationId:registrationId
-        });
-      }
+      if(!(returning&&p&&now>=p)&&!(g&&now>=g))throw new Error(returning?"Returning-family registration has not opened yet.":"General registration has not opened yet.");
+      const enrolled=Number(cl.enrolledCount||0),status=enrolled<Number(cl.capacity)?"registered":"waitlisted";
+      tx.set(regRef,{familyId:currentUser.uid,studentId,student,studentName:childLabel(student),studentAge:student.age,classId,className:cl.name,teacherUid:cl.teacherUid||null,status,createdAt:SERVER_TIME()});
+      if(status==="registered")tx.update(classRef,{enrolledCount:enrolled+1,lastRegistrationId:registrationId});
     });
-
-    alert("Your registration has been submitted.");
-    showPage("registrations");
-
-  } catch(e) {
-    alert(e.message||"Unable to register.");
-  }
+    alert("Your registration has been submitted.");showPage("registrations");
+  }catch(e){alert(e.message||"Unable to register.");}
 }
-
-/* REGISTRATIONS AND WAITLIST */
-
-async function registrationsPage(content) {
+async function registrationsPage(content){
   let q=db.collection("registrations");
-
-  if(currentRole==="family") {
-    q=q.where("familyId","==",currentUser.uid);
-  }
-
-  if(currentRole==="teacher") {
-    q=q.where("teacherUid","==",currentUser.uid);
-  }
-
-  const snap=await q.get();
-
-  let html=`
-    <div class="card">
-      <h2>${currentRole==="family"?"My Registrations":"Registrations"}</h2>
-  `;
-
-  if(snap.empty) html+=`<p>No registrations yet.</p>`;
-
-  snap.forEach(d=>{
-    const r=d.data();
-
-    html+=`
-      <div class="item">
-        <h3>${escapeHTML(r.className)}</h3>
-        <p>Student: ${escapeHTML(r.studentName)}</p>
-        <p>Status: <span class="pill">${escapeHTML(r.status)}</span></p>
-    `;
-
-    if(currentRole==="admin"&&r.status==="waitlisted") {
-      html+=`<button class="gold" onclick="promoteWaitlist('${d.id}')">Promote from Waitlist</button>`;
-    }
-
-    if(currentRole==="admin") {
-      html+=`<button class="danger" onclick="cancelRegistration('${d.id}')">Cancel Registration</button>`;
-    }
-
-    html+=`</div>`;
-  });
-
+  if(currentRole==="family")q=q.where("familyId","==",currentUser.uid);
+  if(currentRole==="teacher")q=q.where("teacherUid","==",currentUser.uid);
+  const snap=await q.get();let html=`<div class="card"><h2>${currentRole==="family"?"My Registrations":"Registrations"}</h2>`;
+  if(snap.empty)html+=`<p>No registrations yet.</p>`;
+  snap.forEach(d=>{const r=d.data();html+=`<div class="item"><h3>${escapeHTML(r.className)}</h3><p>Student: ${escapeHTML(r.studentName)}</p><p>Status: <span class="pill">${escapeHTML(r.status)}</span></p>${currentRole==="admin"&&r.status==="waitlisted"?`<button class="gold" onclick="promoteWaitlist('${d.id}')">Promote from Waitlist</button>`:""}${currentRole==="admin"?`<button class="danger" onclick="cancelRegistration('${d.id}')">Cancel Registration</button>`:""}</div>`;});
   content.innerHTML=html+`</div>`;
 }
-
-async function cancelRegistration(id) {
-  if(!confirm("Cancel this registration?")) return;
-
+async function cancelRegistration(id){
+  if(!confirm("Cancel this registration?"))return;
   const ref=db.collection("registrations").doc(id);
-
-  try {
-    await db.runTransaction(async tx=>{
-      const r=await tx.get(ref);
-      if(!r.exists) return;
-
-      const data=r.data();
-
-      if(data.status==="registered") {
-        const cr=db.collection("classes").doc(data.classId);
-        const c=await tx.get(cr);
-
-        if(c.exists) {
-          tx.update(cr,{
-            enrolledCount:Math.max(0,(c.data().enrolledCount||0)-1)
-          });
-        }
-      }
-
-      tx.delete(ref);
-    });
-
-    showPage("registrations");
-  } catch(e) {
-    alert(e.message);
-  }
+  await db.runTransaction(async tx=>{const r=await tx.get(ref);if(!r.exists)return;const data=r.data();if(data.status==="registered"){const cr=db.collection("classes").doc(data.classId),c=await tx.get(cr);if(c.exists)tx.update(cr,{enrolledCount:Math.max(0,(c.data().enrolledCount||0)-1)});}tx.delete(ref);});
+  showPage("registrations");
 }
-
-async function promoteWaitlist(id) {
-  const ref=db.collection("registrations").doc(id);
-
-  try {
-    await db.runTransaction(async tx=>{
-      const r=await tx.get(ref);
-
-      if(!r.exists||r.data().status!=="waitlisted") {
-        throw new Error("This waitlist entry is no longer available.");
-      }
-
-      const cr=db.collection("classes").doc(r.data().classId);
-      const c=await tx.get(cr);
-
-      if(!c.exists) throw new Error("Class not found.");
-
-      const d=c.data();
-
-      if((d.enrolledCount||0)>=d.capacity) {
-        throw new Error("The class is still full.");
-      }
-
-      tx.update(ref,{
-        status:"registered",
-        promotedAt:SERVER_TIME()
-      });
-
-      tx.update(cr,{
-        enrolledCount:(d.enrolledCount||0)+1
-      });
-    });
-
-    showPage("registrations");
-  } catch(e) {
-    alert(e.message);
-  }
+async function promoteWaitlist(id){
+  const ref=db.collection("registrations").doc(id);await db.runTransaction(async tx=>{const r=await tx.get(ref);if(!r.exists||r.data().status!=="waitlisted")throw new Error("This waitlist entry is no longer available.");const cr=db.collection("classes").doc(r.data().classId),c=await tx.get(cr);if(!c.exists)throw new Error("Class not found.");const d=c.data();if((d.enrolledCount||0)>=d.capacity)throw new Error("The class is still full.");tx.update(ref,{status:"registered",promotedAt:SERVER_TIME()});tx.update(cr,{enrolledCount:(d.enrolledCount||0)+1});});showPage("registrations");
 }
-
-/* FAMILY ADMINISTRATION */
-
-async function familiesPage(content) {
-  const snap=await db.collection("families").get();
-
-  let students=0;
-  let pending=0;
-
-  snap.forEach(d=>{
-    const f=d.data();
-    students+=(f.children||[]).length;
-    if(!isApproved(f)) pending++;
+async function familiesPage(content){
+  const snap=await db.collection("families").get();let students=0,pending=0;
+  snap.forEach(d=>{const f=d.data();students+=(f.children||[]).length;if(!isApproved(f))pending++;});
+  let html=`<div class="card"><h2>Family Management</h2><div class="grid"><div class="stat"><strong>${snap.size}</strong>Families</div><div class="stat"><strong>${pending}</strong>Pending Approval</div><div class="stat"><strong>${students}</strong>Students</div></div></div><div class="card"><h2>Family Accounts</h2><input id="familySearch" placeholder="Search families" oninput="filterFamilies()">`;
+  snap.forEach(d=>{const f=d.data(),kids=f.children||[],parent=[f.parentFirstName,f.parentLastName].filter(Boolean).join(" ")||"Family";
+    html+=`<div class="item family-item"><h3>${escapeHTML(parent)}</h3><p>Family: ${escapeHTML(f.familyName||"")}</p><p>${escapeHTML(f.email||"")} · ${escapeHTML(f.phone||"")}</p><p>Status: <strong>${isApproved(f)?"Approved":"Pending"}</strong></p><p>Returning family: ${f.returningFamily===true?"Yes":"No"}</p><button class="light" onclick="editFamily('${d.id}')">Edit Family</button><button class="light" onclick="toggleReturning('${d.id}',${f.returningFamily===true})">${f.returningFamily===true?"Remove Returning Status":"Mark Returning Family"}</button>${!isApproved(f)?`<button class="gold" onclick="approveFamily('${d.id}')">Approve Family</button>`:""}<button class="light" onclick="addStudentForFamily('${d.id}')">Add Student</button><div class="notice"><strong>Children (${kids.length})</strong>${kids.map((c,i)=>`<div>${escapeHTML(childLabel(c))} — Age ${escapeHTML(c.age)} <button class="light" onclick="editFamilyStudent('${d.id}',${i})">Edit</button></div>`).join("")||"<p>No children listed.</p>"}</div></div>`;
   });
-
-  let html=`
-    <div class="card">
-      <h2>Family Management</h2>
-      <div class="grid">
-        <div class="stat"><strong>${snap.size}</strong>Families</div>
-        <div class="stat"><strong>${pending}</strong>Pending Approval</div>
-        <div class="stat"><strong>${students}</strong>Students</div>
-      </div>
-    </div>
-    <div class="card">
-      <h2>Family Accounts</h2>
-      <input id="familySearch" placeholder="Search families" oninput="filterFamilies()">
-  `;
-
-  snap.forEach(d=>{
-    const f=d.data();
-    const kids=f.children||[];
-    const parent=[f.parentFirstName,f.parentLastName].filter(Boolean).join(" ")||"Family";
-
-    html+=`
-      <div class="item family-item">
-        <h3>${escapeHTML(parent)}</h3>
-        <p>Family: ${escapeHTML(f.familyName||"")}</p>
-        <p>${escapeHTML(f.email||"")} · ${escapeHTML(f.phone||"")}</p>
-        <p>Status: <strong>${isApproved(f)?"Approved":"Pending"}</strong></p>
-        <p>Returning family: ${f.returningFamily===true?"Yes":"No"}</p>
-        <button class="light" onclick="editFamily('${d.id}')">Edit Family</button>
-        <button class="light" onclick="toggleReturning('${d.id}',${f.returningFamily===true})">
-          ${f.returningFamily===true?"Remove Returning Status":"Mark Returning Family"}
-        </button>
-        ${!isApproved(f)?`<button class="gold" onclick="approveFamily('${d.id}')">Approve Family</button>`:""}
-        <button class="light" onclick="addStudentForFamily('${d.id}')">Add Student</button>
-        <div class="notice">
-          <strong>Children (${kids.length})</strong>
-          ${kids.map((c,i)=>`
-            <div>
-              ${escapeHTML(childLabel(c))} — Age ${escapeHTML(c.age)}
-              <button class="light" onclick="editFamilyStudent('${d.id}',${i})">Edit</button>
-            </div>
-          `).join("")||"<p>No children listed.</p>"}
-        </div>
-      </div>
-    `;
-  });
-
   content.innerHTML=html+`</div>`;
 }
-
-function filterFamilies() {
-  const q=document.getElementById("familySearch").value.toLowerCase();
-
-  document.querySelectorAll(".family-item").forEach(el=>{
-    el.style.display=el.textContent.toLowerCase().includes(q)?"":"none";
-  });
+function filterFamilies(){const q=document.getElementById("familySearch").value.toLowerCase();document.querySelectorAll(".family-item").forEach(el=>el.style.display=el.textContent.toLowerCase().includes(q)?"":"none");}
+async function approveFamily(id){if(!confirm("Approve this family?"))return;await db.collection("families").doc(id).update({status:"approved",approved:true});showPage("families");}
+async function toggleReturning(id,current){await db.collection("families").doc(id).update({returningFamily:!current});showPage("families");}
+async function editFamily(id){
+  const ref=db.collection("families").doc(id),s=await ref.get(),f=s.data();
+  const first=prompt("Parent first name:",f.parentFirstName||"");if(first===null)return;
+  const last=prompt("Parent last name:",f.parentLastName||"");if(last===null)return;
+  const family=prompt("Family name:",f.familyName||"");if(family===null)return;
+  const phone=prompt("Phone:",f.phone||"");if(phone===null)return;
+  await ref.update({parentFirstName:first.trim(),parentLastName:last.trim(),familyName:family.trim(),phone:phone.trim()});showPage("families");
 }
-
-async function approveFamily(id) {
-  if(!confirm("Approve this family?")) return;
-
-  try {
-    await db.collection("families").doc(id).update({
-      status:"approved",
-      approved:true
-    });
-
-    showPage("families");
-  } catch(e) {
-    alert(e.message);
-  }
+async function addStudentForFamily(id){
+  const ref=db.collection("families").doc(id),s=await ref.get(),kids=s.data().children||[];
+  const firstName=prompt("Child first name:");if(!firstName?.trim())return;
+  const lastName=prompt("Child last name:");if(!lastName?.trim())return;
+  const age=Number(prompt("Child age:"));if(!Number.isInteger(age)||age<1||age>25){alert("Enter a valid age.");return;}
+  kids.push({childId:`c_${Date.now()}`,firstName:firstName.trim(),lastName:lastName.trim(),age});await ref.update({children:kids});showPage("families");
 }
-
-async function toggleReturning(id,current) {
-  try {
-    await db.collection("families").doc(id).update({
-      returningFamily:!current
-    });
-
-    showPage("families");
-  } catch(e) {
-    alert(e.message);
-  }
+async function editFamilyStudent(id,i){
+  const ref=db.collection("families").doc(id),s=await ref.get(),kids=s.data().children||[],c=kids[i];if(!c)return;
+  const firstName=prompt("First name:",c.firstName||"");if(firstName===null)return;
+  const lastName=prompt("Last name:",c.lastName||"");if(lastName===null)return;
+  const age=Number(prompt("Age:",c.age||""));if(!firstName.trim()||!lastName.trim()||!Number.isInteger(age)||age<1||age>25){alert("Enter a valid name and age.");return;}
+  kids[i]={...c,firstName:firstName.trim(),lastName:lastName.trim(),age};await ref.update({children:kids});showPage("families");
 }
-
-async function editFamily(id) {
-  const ref=db.collection("families").doc(id);
-  const s=await ref.get();
-  const f=s.data();
-
-  const first=prompt("Parent first name:",f.parentFirstName||"");
-  if(first===null) return;
-
-  const last=prompt("Parent last name:",f.parentLastName||"");
-  if(last===null) return;
-
-  const family=prompt("Family name:",f.familyName||"");
-  if(family===null) return;
-
-  const phone=prompt("Phone:",f.phone||"");
-  if(phone===null) return;
-
-  try {
-    await ref.update({
-      parentFirstName:first.trim(),
-      parentLastName:last.trim(),
-      familyName:family.trim(),
-      phone:phone.trim()
-    });
-
-    showPage("families");
-  } catch(e) {
-    alert(e.message);
-  }
-}
-
-async function addStudentForFamily(id) {
-  const ref=db.collection("families").doc(id);
-  const s=await ref.get();
-  const kids=s.data().children||[];
-
-  const firstName=prompt("Child first name:");
-  if(!firstName?.trim()) return;
-
-  const lastName=prompt("Child last name:");
-  if(!lastName?.trim()) return;
-
-  const age=Number(prompt("Child age:"));
-
-  if(!Number.isInteger(age)||age<1||age>25) {
-    alert("Enter a valid age.");
-    return;
-  }
-
-  kids.push({
-    childId:`c_${Date.now()}`,
-    firstName:firstName.trim(),
-    lastName:lastName.trim(),
-    age
-  });
-
-  try {
-    await ref.update({children:kids});
-    showPage("families");
-  } catch(e) {
-    alert(e.message);
-  }
-}
-
-async function editFamilyStudent(id,i) {
-  const ref=db.collection("families").doc(id);
-  const s=await ref.get();
-  const kids=s.data().children||[];
-  const c=kids[i];
-
-  if(!c) return;
-
-  const firstName=prompt("First name:",c.firstName||"");
-  if(firstName===null) return;
-
-  const lastName=prompt("Last name:",c.lastName||"");
-  if(lastName===null) return;
-
-  const age=Number(prompt("Age:",c.age||""));
-
-  if(!firstName.trim()||!lastName.trim()||!Number.isInteger(age)||age<1||age>25) {
-    alert("Enter a valid name and age.");
-    return;
-  }
-
-  kids[i]={
-    ...c,
-    firstName:firstName.trim(),
-    lastName:lastName.trim(),
-    age
-  };
-
-  try {
-    await ref.update({children:kids});
-    showPage("families");
-  } catch(e) {
-    alert(e.message);
-  }
-}
-
-/* TEACHERS */
-
-async function teachersPage(content) {
-  const snap=await db.collection("teachers").get();
-
-  let html=`
-    <div class="card">
-      <h2>Teachers</h2>
-      <p>Create each teacher's sign-in account first under Firebase Authentication → Users. Then add that user's UID below.</p>
-      <label>Teacher Authentication UID</label>
-      <input id="teacherUid" placeholder="Paste the Firebase Auth UID">
-      <label>Teacher Name</label>
-      <input id="teacherName" placeholder="Name">
-      <label>Teacher Email</label>
-      <input id="teacherEmail" type="email" placeholder="Email">
-      <button onclick="saveTeacher()">Add / Update Teacher</button>
-      <hr>
-  `;
-
-  snap.forEach(d=>{
-    const t=d.data();
-
-    html+=`
-      <div class="item">
-        <h3>${escapeHTML(t.name||"Teacher")}</h3>
-        <p>${escapeHTML(t.email||"")} · ${t.active?"Active":"Inactive"}</p>
-        <p class="small">${escapeHTML(d.id)}</p>
-        <button class="light" onclick="toggleTeacher('${d.id}',${t.active===true})">
-          ${t.active?"Deactivate":"Activate"}
-        </button>
-      </div>
-    `;
-  });
-
+async function teachersPage(content){
+  const snap=await db.collection("teachers").get();let html=`<div class="card"><h2>Teachers</h2><p>Create each teacher's sign-in account first under Firebase Authentication → Users. Then add that user's UID below.</p><label>Teacher Authentication UID</label><input id="teacherUid" placeholder="Paste the Firebase Auth UID"><label>Teacher Name</label><input id="teacherName" placeholder="Name"><label>Teacher Email</label><input id="teacherEmail" type="email" placeholder="Email"><button onclick="saveTeacher()">Add / Update Teacher</button><hr>`;
+  snap.forEach(d=>{const t=d.data();html+=`<div class="item"><h3>${escapeHTML(t.name||"Teacher")}</h3><p>${escapeHTML(t.email||"")} · ${t.active?"Active":"Inactive"}</p><p class="small">${escapeHTML(d.id)}</p><button class="light" onclick="toggleTeacher('${d.id}',${t.active===true})">${t.active?"Deactivate":"Activate"}</button></div>`;});
   content.innerHTML=html+`</div>`;
 }
-
-async function saveTeacher() {
-  const uid=document.getElementById("teacherUid").value.trim();
-  const name=document.getElementById("teacherName").value.trim();
-  const email=document.getElementById("teacherEmail").value.trim();
-
-  if(!uid||!name||!email) {
-    alert("Enter the UID, name, and email.");
-    return;
-  }
-
-  try {
-    await db.collection("teachers").doc(uid).set({
-      name,
-      email,
-      active:true,
-      createdAt:SERVER_TIME(),
-      assignedClasses:[]
-    },{merge:true});
-
-    showPage("teachers");
-  } catch(e) {
-    alert(e.message);
-  }
+async function saveTeacher(){
+  const uid=document.getElementById("teacherUid").value.trim(),name=document.getElementById("teacherName").value.trim(),email=document.getElementById("teacherEmail").value.trim();
+  if(!uid||!name||!email){alert("Enter the UID, name, and email.");return;}
+  await db.collection("teachers").doc(uid).set({name,email,active:true,createdAt:SERVER_TIME(),assignedClasses:[]},{merge:true});showPage("teachers");
 }
-
-async function toggleTeacher(uid,active) {
-  try {
-    await db.collection("teachers").doc(uid).update({active:!active});
-    showPage("teachers");
-  } catch(e) {
-    alert(e.message);
-  }
-}
-
-/* TEACHER CLASSES */
-
-async function teacherClassesPage(content) {
-  const snap=await db.collection("classes")
-    .where("teacherUid","==",currentUser.uid).get();
-
-  let html=`<div class="card"><h2>My Classes</h2>`;
-
-  snap.forEach(d=>{
-    const c=d.data();
-
-    html+=`
-      <div class="item">
-        <h3>${escapeHTML(c.name)}</h3>
-        <p>${escapeHTML(c.description||"")}</p>
-        <p>Enrollment: ${escapeHTML(c.enrolledCount||0)} / ${escapeHTML(c.capacity)}</p>
-      </div>
-    `;
-  });
-
+async function toggleTeacher(uid,active){await db.collection("teachers").doc(uid).update({active:!active});showPage("teachers");}
+async function teacherClassesPage(content){
+  const snap=await db.collection("classes").where("teacherUid","==",currentUser.uid).get();let html=`<div class="card"><h2>My Classes</h2>`;
+  snap.forEach(d=>{const c=d.data();html+=`<div class="item"><h3>${escapeHTML(c.name)}</h3><p>${escapeHTML(c.description||"")}</p><p>Enrollment: ${escapeHTML(c.enrolledCount||0)} / ${escapeHTML(c.capacity)}</p></div>`;});
   content.innerHTML=html+`</div>`;
 }
-
-/* ATTENDANCE */
-
-async function attendancePage(content) {
-  const q=currentRole==="teacher"
-    ?db.collection("classes").where("teacherUid","==",currentUser.uid)
-    :db.collection("classes");
-
-  const snap=await q.get();
-
-  let html=`
-    <div class="card">
-      <h2>Attendance</h2>
-      <p>Select a class to view its registered students.</p>
-  `;
-
-  snap.forEach(d=>{
-    html+=`
-      <div class="item">
-        <h3>${escapeHTML(d.data().name)}</h3>
-        <button onclick="openAttendance('${d.id}')">View Class Attendance</button>
-      </div>
-    `;
-  });
-
+async function attendancePage(content){
+  const q=currentRole==="teacher"?db.collection("classes").where("teacherUid","==",currentUser.uid):db.collection("classes");
+  const snap=await q.get();let html=`<div class="card"><h2>Attendance</h2><p>Select a class to view its registered students.</p>`;
+  snap.forEach(d=>{html+=`<div class="item"><h3>${escapeHTML(d.data().name)}</h3><button onclick="openAttendance('${d.id}')">View Class Attendance</button></div>`;});
   content.innerHTML=html+`</div>`;
 }
-
-async function openAttendance(classId) {
-  const c=await db.collection("classes").doc(classId).get();
-
-  if(!c.exists) throw new Error("Class not found.");
-
-  if(currentRole==="teacher"&&c.data().teacherUid!==currentUser.uid) {
-    throw new Error("You are not assigned to this class.");
-  }
-
-  const regs=await db.collection("registrations")
-    .where("classId","==",classId)
-    .where("status","==","registered").get();
-
-  let html=`
-    <div class="card">
-      <h2>${escapeHTML(c.data().name)} Attendance</h2>
-      <label>Meeting Date</label>
-      <input type="date" id="attendanceDate">
-  `;
-
-  regs.forEach(d=>{
-    const r=d.data();
-
-    html+=`
-      <div class="item">
-        <strong>${escapeHTML(r.studentName)}</strong>
-        <select id="attendance-${d.id}">
-          <option value="present">Present</option>
-          <option value="absent">Absent</option>
-          <option value="excused">Excused</option>
-        </select>
-      </div>
-    `;
-  });
-
-  html+=`
-      <button onclick="saveAttendance('${classId}')">Save Attendance</button>
-      <button class="light" onclick="showPage('attendance')">Back</button>
-    </div>
-  `;
-
-  setContent(html);
+async function openAttendance(classId){
+  const c=await db.collection("classes").doc(classId).get();if(!c.exists)throw new Error("Class not found.");
+  if(currentRole==="teacher"&&c.data().teacherUid!==currentUser.uid)throw new Error("You are not assigned to this class.");
+  const regs=await db.collection("registrations").where("classId","==",classId).where("status","==","registered").get();
+  let html=`<div class="card"><h2>${escapeHTML(c.data().name)} Attendance</h2><label>Meeting Date</label><input type="date" id="attendanceDate">`;
+  regs.forEach(d=>{const r=d.data();html+=`<div class="item"><strong>${escapeHTML(r.studentName)}</strong><select id="attendance-${d.id}"><option value="present">Present</option><option value="absent">Absent</option><option value="excused">Excused</option></select></div>`;});
+  html+=`<button onclick="saveAttendance('${classId}')">Save Attendance</button><button class="light" onclick="showPage('attendance')">Back</button></div>`;setContent(html);
 }
-
-async function saveAttendance(classId) {
-  const date=document.getElementById("attendanceDate").value;
-
-  if(!date) {
-    alert("Select a meeting date.");
-    return;
-  }
-
-  try {
-    const cls=await db.collection("classes").doc(classId).get();
-
-    if(!cls.exists) throw new Error("Class not found.");
-
-    if(currentRole==="teacher"&&cls.data().teacherUid!==currentUser.uid) {
-      throw new Error("You are not assigned to this class.");
-    }
-
-    const regs=await db.collection("registrations")
-      .where("classId","==",classId)
-      .where("status","==","registered").get();
-
-    const batch=db.batch();
-
-    regs.forEach(d=>{
-      const status=document.getElementById("attendance-"+d.id)?.value||"present";
-      const ref=db.collection("attendance").doc(`${classId}_${date}_${d.id}`);
-
-      batch.set(ref,{
-        classId,
-        teacherUid:cls.data().teacherUid||null,
-        registrationId:d.id,
-        studentId:d.data().studentId,
-        studentName:d.data().studentName,
-        date,
-        status,
-        recordedBy:currentUser.uid,
-        recordedAt:SERVER_TIME()
-      },{merge:true});
-    });
-
-    await batch.commit();
-
-    alert("Attendance saved.");
-    showPage("attendance");
-
-  } catch(e) {
-    alert(e.message);
-  }
+async function saveAttendance(classId){
+  const date=document.getElementById("attendanceDate").value;if(!date){alert("Select a meeting date.");return;}
+  const cls=await db.collection("classes").doc(classId).get();if(!cls.exists)throw new Error("Class not found.");
+  if(currentRole==="teacher"&&cls.data().teacherUid!==currentUser.uid)throw new Error("You are not assigned to this class.");
+  const regs=await db.collection("registrations").where("classId","==",classId).where("status","==","registered").get(),batch=db.batch();
+  regs.forEach(d=>{const status=document.getElementById("attendance-"+d.id)?.value||"present",ref=db.collection("attendance").doc(`${classId}_${date}_${d.id}`);
+    batch.set(ref,{classId,teacherUid:cls.data().teacherUid||null,registrationId:d.id,studentId:d.data().studentId,studentName:d.data().studentName,date,status,recordedBy:currentUser.uid,recordedAt:SERVER_TIME()},{merge:true});});
+  await batch.commit();alert("Attendance saved.");showPage("attendance");
 }
-
-/* ANNOUNCEMENTS */
-
-async function announcementsPage(content) {
-  const snap=await db.collection("announcements")
-    .orderBy("createdAt","desc").get();
-
-  let html=`<div class="card"><h2>Announcements</h2>`;
-
-  if(currentRole==="admin") {
-    html+=`
-      <label>Announcement Title</label>
-      <input id="announcementTitle">
-      <label>Message</label>
-      <textarea id="announcementBody"></textarea>
-      <button onclick="postAnnouncement()">Publish Announcement</button>
-      <hr>
-    `;
-  }
-
-  if(snap.empty) html+=`<p>No announcements yet.</p>`;
-
-  snap.forEach(d=>{
-    const a=d.data();
-
-    html+=`
-      <div class="item">
-        <h3>${escapeHTML(a.title)}</h3>
-        <p>${escapeHTML(a.body)}</p>
-        <p class="small">${escapeHTML(fmtDate(a.createdAt))}</p>
-      </div>
-    `;
-  });
-
+async function announcementsPage(content){
+  const snap=await db.collection("announcements").orderBy("createdAt","desc").get();let html=`<div class="card"><h2>Announcements</h2>`;
+  if(currentRole==="admin")html+=`<label>Announcement Title</label><input id="announcementTitle"><label>Message</label><textarea id="announcementBody"></textarea><button onclick="postAnnouncement()">Publish Announcement</button><hr>`;
+  if(snap.empty)html+=`<p>No announcements yet.</p>`;
+  snap.forEach(d=>{const a=d.data();html+=`<div class="item"><h3>${escapeHTML(a.title)}</h3><p>${escapeHTML(a.body)}</p><p class="small">${escapeHTML(fmtDate(a.createdAt))}</p></div>`;});
   content.innerHTML=html+`</div>`;
 }
-
-async function postAnnouncement() {
-  const title=document.getElementById("announcementTitle").value.trim();
-  const body=document.getElementById("announcementBody").value.trim();
-
-  if(!title||!body) {
-    alert("Enter a title and message.");
-    return;
-  }
-
-  try {
-    await db.collection("announcements").add({
-      title,
-      body,
-      createdAt:SERVER_TIME(),
-      createdBy:currentUser.uid
-    });
-
-    showPage("announcements");
-  } catch(e) {
-    alert(e.message);
-  }
+async function postAnnouncement(){
+  const title=document.getElementById("announcementTitle").value.trim(),body=document.getElementById("announcementBody").value.trim();if(!title||!body){alert("Enter a title and message.");return;}
+  await db.collection("announcements").add({title,body,createdAt:SERVER_TIME(),createdBy:currentUser.uid});showPage("announcements");
+}
+async function registrationSettingsPage(content){
+  const ref=db.collection("settings").doc("registration"),s=await ref.get(),x=s.exists?s.data():{};
+  content.innerHTML=`<div class="card"><h2>Registration Settings</h2><p>Set the priority opening for returning families, the general opening for all approved families, and the closing deadline.</p><label><input class="inline" style="width:auto" type="checkbox" id="registrationEnabled" ${x.enabled===true?"checked":""}> Registration enabled</label><label>Returning-family priority opens</label><input id="priorityOpenAt" type="datetime-local" value="${safeDateInput(x.priorityOpenAt)}"><label>General registration opens</label><input id="generalOpenAt" type="datetime-local" value="${safeDateInput(x.generalOpenAt)}"><label>Registration closes</label><input id="closeAt" type="datetime-local" value="${safeDateInput(x.closeAt)}"><button onclick="saveRegistrationSettings()">Save Registration Settings</button><div class="notice">Returning families may register from the priority opening. All approved families may register from the general opening. Registration closes at the deadline.</div></div>`;
+}
+async function saveRegistrationSettings(){
+  const p=timestampFromInput("priorityOpenAt"),g=timestampFromInput("generalOpenAt"),e=timestampFromInput("closeAt");
+  if(!p||!g||!e||p.toDate()>g.toDate()||g.toDate()>e.toDate()){alert("Enter all three dates. Priority opening must be before or equal to general opening, and general opening must be before closing.");return;}
+  await db.collection("settings").doc("registration").set({enabled:document.getElementById("registrationEnabled").checked,priorityOpenAt:p,generalOpenAt:g,closeAt:e,updatedAt:SERVER_TIME(),updatedBy:currentUser.uid},{merge:true});
+  alert("Registration settings saved.");showPage("settings");
 }
 
-/* REGISTRATION SETTINGS */
-
-async function registrationSettingsPage(content) {
-  const ref=db.collection("settings").doc("registration");
-  const s=await ref.get();
-  const x=s.exists?s.data():{};
-
-  content.innerHTML=`
-    <div class="card">
-      <h2>Registration Settings</h2>
-      <p>Set the priority opening for returning families, the general opening for all approved families, and the closing deadline.</p>
-
-      <label>
-        <input class="inline" style="width:auto" type="checkbox" id="registrationEnabled" ${x.enabled===true?"checked":""}>
-        Registration enabled
-      </label>
-
-      <label>Returning-family priority opens</label>
-      <input id="priorityOpenAt" type="datetime-local" value="${safeDateInput(x.priorityOpenAt)}">
-
-      <label>General registration opens</label>
-      <input id="generalOpenAt" type="datetime-local" value="${safeDateInput(x.generalOpenAt)}">
-
-      <label>Registration closes</label>
-      <input id="closeAt" type="datetime-local" value="${safeDateInput(x.closeAt)}">
-
-      <button onclick="saveRegistrationSettings()">Save Registration Settings</button>
-
-      <div class="notice">
-        Returning families may register from the priority opening.
-        All approved families may register from the general opening.
-        Registration closes at the deadline.
-      </div>
-    </div>
-  `;
+/* ===== ANCHOR + ASPEN PORTAL ENHANCEMENTS ===== */
+function showDashboard(){
+ const nav=document.getElementById("navigation");
+ if(currentRole==="family"){
+  document.getElementById("dashboardTitle").textContent="Family Dashboard";
+  nav.innerHTML=`<button onclick="showPage('home')">Home</button><button onclick="showPage('profile')">Family Profile</button><button onclick="showPage('students')">My Students</button><button onclick="showPage('classes')">Classes</button><button onclick="showPage('registrations')">My Registrations</button><button onclick="showPage('schedule')">Schedule</button><button onclick="showPage('conduct')">Code of Conduct</button><button onclick="showPage('announcements')">Announcements</button>`;
+ }else if(currentRole==="teacher"){
+  document.getElementById("dashboardTitle").textContent="Teacher Dashboard";
+  nav.innerHTML=`<button onclick="showPage('home')">Home</button><button onclick="showPage('myclasses')">My Classes</button><button onclick="showPage('attendance')">Attendance</button><button onclick="showPage('registrations')">Registrations</button><button onclick="showPage('teachercontract')">Teacher Contract</button><button onclick="showPage('announcements')">Announcements</button>`;
+ }else{
+  document.getElementById("dashboardTitle").textContent="Administrator Dashboard";
+  nav.innerHTML=`<button onclick="showPage('home')">Overview</button><button onclick="showPage('families')">Families</button><button onclick="showPage('classes')">Classes</button><button onclick="showPage('registrations')">Registrations</button><button onclick="showPage('teachers')">Teachers</button><button onclick="showPage('attendance')">Attendance</button><button onclick="showPage('schedule')">Schedule & Courses</button><button onclick="showPage('policies')">Policies & Agreements</button><button onclick="showPage('announcements')">Announcements</button><button onclick="showPage('settings')">Registration Settings</button>`;
+ }
+ showPage("home");
 }
-
-async function saveRegistrationSettings() {
-  const p=timestampFromInput("priorityOpenAt");
-  const g=timestampFromInput("generalOpenAt");
-  const e=timestampFromInput("closeAt");
-
-  if(!p||!g||!e||p.toDate()>g.toDate()||g.toDate()>e.toDate()) {
-    alert("Enter all three dates. Priority opening must be before or equal to general opening, and general opening must be before closing.");
-    return;
-  }
-
-  try {
-    await db.collection("settings").doc("registration").set({
-      enabled:document.getElementById("registrationEnabled").checked,
-      priorityOpenAt:p,
-      generalOpenAt:g,
-      closeAt:e,
-      updatedAt:SERVER_TIME(),
-      updatedBy:currentUser.uid
-    },{merge:true});
-
-    alert("Registration settings saved.");
-    showPage("settings");
-
-  } catch(e) {
-    alert(e.message);
-  }
+async function showPage(page){
+ currentPage=page;const content=document.getElementById("dashboardContent");content.innerHTML=`<div class="card">Loading...</div>`;
+ try{const pages={home:homePage,profile:profilePage,students:studentsPage,classes:classesPage,registrations:registrationsPage,announcements:announcementsPage,families:familiesPage,teachers:teachersPage,myclasses:teacherClassesPage,attendance:attendancePage,settings:registrationSettingsPage,schedule:schedulePage,conduct:conductPage,policies:policiesPage,teachercontract:teacherContractPage};if(!pages[page])throw new Error("Page not found.");await pages[page](content);}catch(e){content.innerHTML=`<div class="notice error">${escapeHTML(e.message)}</div>`;}
 }
+async function studentsPage(content){
+ const f=(await db.collection("families").doc(currentUser.uid).get()).data()||{},kids=f.children||[];
+ let html=`<div class="card"><h2>My Students</h2><p>Enter each student's birth date. Age is calculated automatically.</p><div class="row"><div><label>First Name</label><input id="kidFirst"></div><div><label>Last Name</label><input id="kidLast"></div></div><label>Date of Birth</label><input id="kidDob" type="date"><button onclick="addMyChildWithDob()">Add Student</button></div>`;
+ kids.forEach((c,i)=>{const age=c.dateOfBirth?ageFromDob(c.dateOfBirth):c.age;html+=`<div class="card"><h3>${escapeHTML(childLabel(c))}</h3><p>Date of birth: ${escapeHTML(c.dateOfBirth||"Not entered")} · Age: ${escapeHTML(age??"Not entered")}</p><label>Media release permission</label><select id="media-${i}"><option value="unset" ${c.mediaRelease==null?"selected":""}>Choose</option><option value="yes" ${c.mediaRelease===true?"selected":""}>Yes</option><option value="no" ${c.mediaRelease===false?"selected":""}>No</option></select><label>Interested in performing in the semester finale?</label><select id="finale-${i}"><option value="unset" ${c.finaleInterest==null?"selected":""}>Choose</option><option value="yes" ${c.finaleInterest===true?"selected":""}>Yes</option><option value="no" ${c.finaleInterest===false?"selected":""}>No</option></select><label>Injuries or physical limitations teachers should know about</label><textarea id="injuries-${i}">${escapeHTML(c.injuries||"")}</textarea><label>Allergies and relevant details</label><textarea id="allergies-${i}">${escapeHTML(c.allergies||"")}</textarea><label>EpiPen needed?</label><select id="epipen-${i}"><option value="" ${!c.epipen?"selected":""}>Not specified</option><option value="yes" ${c.epipen==="yes"?"selected":""}>Yes</option><option value="no" ${c.epipen==="no"?"selected":""}>No</option><option value="na" ${c.epipen==="na"?"selected":""}>Not applicable</option></select><label>Learning accommodations</label><textarea id="accommodations-${i}">${escapeHTML(c.accommodations||"")}</textarea><label>Anything the student is especially looking forward to?</label><textarea id="looking-${i}">${escapeHTML(c.lookingForward||"")}</textarea><button onclick="saveStudentDetails(${i})">Save Student Information</button><button class="light" onclick="editMyChild(${i})">Edit Name / Age</button></div>`;});content.innerHTML=html;
+}
+async function addMyChildWithDob(){const firstName=document.getElementById("kidFirst").value.trim(),lastName=document.getElementById("kidLast").value.trim(),dateOfBirth=document.getElementById("kidDob").value,age=ageFromDob(dateOfBirth);if(!firstName||!lastName||!dateOfBirth||!Number.isInteger(age)||age<0||age>25){alert("Enter names and a valid date of birth.");return;}const ref=db.collection("families").doc(currentUser.uid),snap=await ref.get(),kids=snap.data().children||[];kids.push({childId:`c_${Date.now()}`,firstName,lastName,dateOfBirth,age});await ref.update({children:kids});showPage("students");}
+async function saveStudentDetails(i){const ref=db.collection("families").doc(currentUser.uid),snap=await ref.get(),kids=snap.data().children||[],c=kids[i];if(!c)return;const m=document.getElementById(`media-${i}`).value,f=document.getElementById(`finale-${i}`).value;c.mediaRelease=m==="yes"?true:m==="no"?false:null;c.finaleInterest=f==="yes"?true:f==="no"?false:null;c.injuries=document.getElementById(`injuries-${i}`).value.trim();c.allergies=document.getElementById(`allergies-${i}`).value.trim();c.epipen=document.getElementById(`epipen-${i}`).value;c.accommodations=document.getElementById(`accommodations-${i}`).value.trim();c.lookingForward=document.getElementById(`looking-${i}`).value.trim();await ref.update({children:kids});alert("Student information saved.");}
+async function classesPage(content){
+ const query=currentRole==="teacher"?db.collection("classes").where("teacherUid","==",currentUser.uid):db.collection("classes"),snap=await query.get(),teachers=currentRole==="admin"?await db.collection("teachers").get():null;
+ const teacherOptions=teachers?teachers.docs.filter(d=>d.data().active===true).map(d=>`<option value="${d.id}">${escapeHTML(d.data().name||d.data().email||d.id)}</option>`).join(""):"";
+ let html=`<div class="card"><h2>${currentRole==="admin"?"Manage Classes":currentRole==="teacher"?"My Classes":"Available Classes"}</h2>`;
+ if(currentRole==="admin")html+=classEditorForm(teacherOptions);
+ snap.forEach(doc=>{const c=doc.data();html+=`<div class="item"><h3>${escapeHTML(c.name)}</h3><p>${escapeHTML(c.description||"")}</p><p>${escapeHTML(c.additionalInfo||"")}</p><p class="small">Instructor: ${escapeHTML(c.instructorName||"Assigned teacher")} · Ages ${escapeHTML(c.minAge??"")}–${escapeHTML(c.maxAge??"")} · ${escapeHTML(c.classLength||"")} · Capacity ${escapeHTML(c.capacity??"")} · Enrolled ${escapeHTML(c.enrolledCount||0)}</p><p class="small">Cost: ${escapeHTML(c.cost||"Not specified")} · Supplies: ${escapeHTML(c.supplies||"Not specified")} · Prerequisites: ${escapeHTML(c.prerequisites||"None")}</p>`;
+ if(currentRole==="family"&&c.active!==false)html+=`<button onclick="registerForClass('${doc.id}')">Register a Student</button>`;
+ if(currentRole==="admin")html+=`<button class="light" onclick="editClass('${doc.id}')">Edit Class & Questions</button><button class="danger" onclick="toggleClass('${doc.id}',${c.active!==false})">${c.active===false?"Activate":"Deactivate"}</button>`;
+ if(currentRole==="teacher")html+=`<button class="light" onclick="editClassQuestions('${doc.id}')">Manage Registration Questions</button>`;html+=`</div>`;});content.innerHTML=html+`</div>`;
+}
+function classEditorForm(teacherOptions){return `<h3>Add a Class</h3><div class="row"><div><label>Class Name</label><input id="newClassName"></div><div><label>Instructor Name</label><input id="newInstructorName"></div></div><label>Course Description</label><textarea id="newClassDescription"></textarea><div class="row"><div><label>Minimum Age</label><input id="newClassMin" type="number" min="0"></div><div><label>Maximum Age</label><input id="newClassMax" type="number" min="0"></div><div><label>Minimum Enrollment</label><input id="newMinEnrollment" type="number" min="0"></div><div><label>Maximum Enrollment / Capacity</label><input id="newClassCapacity" type="number" min="1"></div></div><div class="row"><div><label>Cost / Tuition</label><input id="newClassCost" placeholder="$60 + book / certificate"></div><div><label>Class Length</label><input id="newClassLength" placeholder="12 weeks"></div><div><label>Prerequisites</label><input id="newClassPrereq" placeholder="None"></div></div><label>Supplies Needed</label><textarea id="newClassSupplies"></textarea><label>Parent Helper Information</label><textarea id="newParentHelper"></textarea><label>Additional Information</label><textarea id="newClassAdditional"></textarea><label>Assigned Teacher</label><select id="newClassTeacher"><option value="">Unassigned</option>${teacherOptions}</select><button onclick="addClass()">Create Class</button><hr>`;}
+async function addClass(){const name=document.getElementById("newClassName").value.trim(),description=document.getElementById("newClassDescription").value.trim(),minAge=Number(document.getElementById("newClassMin").value),maxAge=Number(document.getElementById("newClassMax").value),capacity=Number(document.getElementById("newClassCapacity").value),teacherUid=document.getElementById("newClassTeacher").value||null;if(!name||!Number.isFinite(minAge)||!Number.isFinite(maxAge)||maxAge<minAge||!Number.isInteger(capacity)||capacity<1){alert("Complete the class name, age range, and capacity.");return;}await db.collection("classes").add({name,description,minAge,maxAge,capacity,minEnrollment:Number(document.getElementById("newMinEnrollment").value)||0,instructorName:document.getElementById("newInstructorName").value.trim(),cost:document.getElementById("newClassCost").value.trim(),classLength:document.getElementById("newClassLength").value.trim(),prerequisites:document.getElementById("newClassPrereq").value.trim(),supplies:document.getElementById("newClassSupplies").value.trim(),parentHelper:document.getElementById("newParentHelper").value.trim(),additionalInfo:document.getElementById("newClassAdditional").value.trim(),questions:[],enrolledCount:0,active:true,teacherUid,createdAt:SERVER_TIME()});showPage("classes");}
+async function editClass(id){const ref=db.collection("classes").doc(id),s=await ref.get(),c=s.data();if(!c)return;const fields=[['Class name','name'],['Description','description'],['Instructor name','instructorName'],['Cost','cost'],['Class length','classLength'],['Minimum age','minAge'],['Maximum age','maxAge'],['Minimum enrollment','minEnrollment'],['Capacity','capacity'],['Prerequisites','prerequisites'],['Supplies','supplies'],['Parent helper information','parentHelper'],['Additional information','additionalInfo']];const patch={};for(const [label,key] of fields){const v=prompt(label+':',c[key]??'');if(v===null)return;patch[key]=['minAge','maxAge','minEnrollment','capacity'].includes(key)?Number(v):v;}if(!Number.isInteger(patch.capacity)||patch.capacity<(c.enrolledCount||0)||patch.maxAge<patch.minAge){alert('Check the capacity and age range.');return;}await ref.update(patch);await editClassQuestions(id);}
+async function editClassQuestions(id){const ref=db.collection("classes").doc(id),snap=await ref.get(),c=snap.data();if(!c)return;let qs=c.questions||[];while(true){const action=prompt(`Registration questions for ${c.name}\nCurrent questions:\n${qs.map((q,i)=>`${i+1}. ${q.label} (${q.type}${q.required?", required":""})`).join("\n")||"None"}\n\nType ADD, REMOVE, or DONE:`,'DONE');if(!action||action.toUpperCase()==='DONE')break;if(action.toUpperCase()==='ADD'){const label=prompt('Question wording:');if(!label)continue;const type=(prompt('Type: short, paragraph, yesno, dropdown, checkbox','short')||'short').toLowerCase();if(!['short','paragraph','yesno','dropdown','checkbox'].includes(type)){alert('Invalid type.');continue;}let options=[];if(type==='dropdown'||type==='checkbox')options=(prompt('Enter choices separated by commas:')||'').split(',').map(x=>x.trim()).filter(Boolean);const required=confirm('Is this question required?');qs.push({id:'q_'+Date.now(),label,type,options,required});}else if(action.toUpperCase()==='REMOVE'){const n=Number(prompt('Question number to remove:'));if(Number.isInteger(n)&&n>0&&n<=qs.length)qs.splice(n-1,1);}}await ref.update({questions:qs});alert('Class registration questions saved.');showPage('classes');}
+async function renderCustomQuestions(questions){let answers={};for(const q of questions||[]){let val='';if(q.type==='yesno'){const a=prompt(q.label+' (yes/no):');if(a===null)return null;val=a;}else if(q.type==='dropdown'||q.type==='checkbox'){const a=prompt(q.label+'\n'+(q.options||[]).map((x,i)=>`${i+1}. ${x}`).join('\n')+'\nEnter choice number(s), comma separated:');if(a===null)return null;val=a.split(',').map(x=>q.options[Number(x.trim())-1]).filter(Boolean);}else{val=prompt(q.label);if(val===null)return null;}if(q.required&&(!val||(Array.isArray(val)&&!val.length))){alert('This question is required: '+q.label);return null;}answers[q.id]={question:q.label,answer:val};}return answers;}
+async function registerForClass(classId){try{const familyRef=db.collection('families').doc(currentUser.uid),classRef=db.collection('classes').doc(classId),familySnap=await familyRef.get();if(!familySnap.exists)throw new Error('Family account not found.');const family=familySnap.data();if(!isApproved(family))throw new Error('Your family account is not approved.');const sem=currentSemester(),conductRef=db.collection('agreements').doc(`${currentUser.uid}_${sem}`),conduct=await conductRef.get();const policySnap=await db.collection('settings').doc('policies').get(),policyVersion=policySnap.exists?(policySnap.data().codeVersion||'1'):'1';if(!conduct.exists||conduct.data().accepted!==true||conduct.data().policyVersion!==policyVersion){alert('Please review and sign the current Family Code of Conduct before registering.');showPage('conduct');return;}const kids=family.children||[];if(!kids.length)throw new Error('Add students to your family profile first.');const list=kids.map((c,i)=>`${i+1}. ${childLabel(c)} — Age ${c.dateOfBirth?ageFromDob(c.dateOfBirth):c.age}`).join('\n'),choice=prompt('Which student?\n'+list+'\nEnter student number:');if(choice===null)return;const i=Number(choice)-1;if(!Number.isInteger(i)||i<0||i>=kids.length)throw new Error('Choose a valid student.');const student=kids[i],age=student.dateOfBirth?ageFromDob(student.dateOfBirth):student.age,studentId=`${currentUser.uid}_${childId(student,i)}`,regId=`${currentUser.uid}__${childId(student,i)}__${classId}`,regRef=db.collection('registrations').doc(regId),settingsRef=db.collection('settings').doc('registration');const clSnap=await classRef.get();if(!clSnap.exists)throw new Error('Class not found.');const cl=clSnap.data();if(age<cl.minAge||age>cl.maxAge)throw new Error('Student does not meet this class age range.');const answers=await renderCustomQuestions(cl.questions||[]);if(answers===null)return;await db.runTransaction(async tx=>{const [f,c,r,st]=await Promise.all([tx.get(familyRef),tx.get(classRef),tx.get(regRef),tx.get(settingsRef)]);if(!f.exists||!isApproved(f.data()))throw new Error('Family is not approved.');if(r.exists)throw new Error('This student is already registered for this class.');if(!c.exists||c.data().active!==true)throw new Error('Class is not active.');const w=st.exists?st.data():{};const now=Date.now(),p=w.priorityOpenAt?.toDate?.().getTime(),g=w.generalOpenAt?.toDate?.().getTime(),end=w.closeAt?.toDate?.().getTime();if(w.enabled!==true||(end&&now>end))throw new Error('Registration is closed.');const returning=f.data().returningFamily===true;if(!(returning&&p&&now>=p)&&!(g&&now>=g))throw new Error('Registration is not open for your family yet.');const data=c.data(),count=Number(data.enrolledCount||0),status=count<Number(data.capacity)?'registered':'waitlisted';tx.set(regRef,{familyId:currentUser.uid,studentId,student,studentName:childLabel(student),studentAge:age,classId,className:data.name,teacherUid:data.teacherUid||null,status,answers,createdAt:SERVER_TIME()});if(status==='registered')tx.update(classRef,{enrolledCount:count+1});});alert('Registration submitted.');showPage('registrations');}catch(e){alert(e.message||'Unable to register.');}}
+async function conductPage(content){const sem=currentSemester(),ref=db.collection('agreements').doc(`${currentUser.uid}_${sem}`),s=await ref.get(),policy=await db.collection('settings').doc('policies').get(),p=policy.exists?policy.data():{},text=p.codeOfConduct||'Please contact an administrator for the current Code of Conduct.';content.innerHTML=`<div class="card"><h2>Family Code of Conduct</h2><p class="small">Semester: ${escapeHTML(sem)}</p><div class="notice">${escapeHTML(text).replace(/\n/g,'<br>')}</div>${s.exists&&s.data().accepted&&s.data().policyVersion===(p.codeVersion||'1')?`<div class="notice success">Signed by ${escapeHTML(s.data().parentName||'Parent')} on ${escapeHTML(fmtDate(s.data().signedAt))}.</div>`:`<label>Parent / Guardian Full Name</label><input id="conductName"><label><input type="checkbox" id="conductAgree" class="inline" style="width:auto"> I have read and agree to the Family Code of Conduct for this semester.</label><button onclick="signConduct()">Sign Code of Conduct</button>`}</div>`;}
+async function signConduct(){const name=document.getElementById('conductName').value.trim();if(!name||!document.getElementById('conductAgree').checked){alert('Enter your name and check the agreement box.');return;}const sem=currentSemester();await db.collection('agreements').doc(`${currentUser.uid}_${sem}`).set({familyId:currentUser.uid,semester:sem,parentName:name,accepted:true,signedAt:SERVER_TIME(),policyVersion:(await db.collection('settings').doc('policies').get()).data()?.codeVersion||'1'},{merge:true});showPage('conduct');}
+async function policiesPage(content){const s=await db.collection('settings').doc('policies').get(),p=s.exists?s.data():{};content.innerHTML=`<div class="card"><h2>Policies & Agreements</h2><h3>Family Code of Conduct</h3><label>Policy text</label><textarea id="policyConduct" rows="10">${escapeHTML(p.codeOfConduct||'')}</textarea><label>Policy version</label><input id="policyVersion" value="${escapeHTML(p.codeVersion||'1')}"><hr><h3>Teacher Contract</h3><label>Contract text</label><textarea id="policyTeacher" rows="10">${escapeHTML(p.teacherContract||'')}</textarea><label>Teacher contract version</label><input id="teacherVersion" value="${escapeHTML(p.teacherVersion||'1')}"><button onclick="savePolicies()">Save Policies</button></div>`;}
+async function savePolicies(){await db.collection('settings').doc('policies').set({codeOfConduct:document.getElementById('policyConduct').value,codeVersion:document.getElementById('policyVersion').value.trim()||'1',teacherContract:document.getElementById('policyTeacher').value,teacherVersion:document.getElementById('teacherVersion').value.trim()||'1',updatedAt:SERVER_TIME(),updatedBy:currentUser.uid},{merge:true});alert('Policies saved.');showPage('policies');}
+async function teacherContractPage(content){const pSnap=await db.collection('settings').doc('policies').get(),p=pSnap.exists?pSnap.data():{},ref=db.collection('teacherAgreements').doc(currentUser.uid),s=await ref.get();content.innerHTML=`<div class="card"><h2>Teacher Contract</h2><div class="notice">${escapeHTML(p.teacherContract||'The teacher contract has not yet been added. Please contact an administrator.').replace(/\n/g,'<br>')}</div>${s.exists&&s.data().accepted&&s.data().version===(p.teacherVersion||'1')?`<div class="notice success">Contract accepted on ${escapeHTML(fmtDate(s.data().signedAt))}.</div>`:`<label>Full Name</label><input id="teacherSignName"><label><input id="teacherSignAgree" type="checkbox" class="inline" style="width:auto"> I have read and agree to the Teacher Contract.</label><button onclick="signTeacherContract()">Accept Teacher Contract</button>`}</div>`;}
+async function signTeacherContract(){const name=document.getElementById('teacherSignName').value.trim();if(!name||!document.getElementById('teacherSignAgree').checked){alert('Enter your name and agree to the contract.');return;}const p=(await db.collection('settings').doc('policies').get()).data()||{};await db.collection('teacherAgreements').doc(currentUser.uid).set({teacherUid:currentUser.uid,name,accepted:true,version:p.teacherVersion||'1',signedAt:SERVER_TIME()},{merge:true});showPage('teachercontract');}
+async function schedulePage(content){const ref=db.collection('settings').doc('schedule'),s=await ref.get(),x=s.exists?s.data():{};let html=`<div class="card"><h2>Semester Schedule</h2>`;if(currentRole==='admin')html+=`<label>Semester</label><input id="scheduleSemester" value="${escapeHTML(x.semester||currentSemester())}"><label>Google Drive schedule link (PDF or document)</label><input id="scheduleUrl" type="url" value="${escapeHTML(x.url||'')}" placeholder="Paste a shareable Google Drive link"><label>Schedule notes</label><textarea id="scheduleNotes">${escapeHTML(x.notes||'')}</textarea><button onclick="saveSchedule()">Save Schedule</button>`;html+=x.url?`<p><a href="${escapeHTML(x.url)}" target="_blank" rel="noopener">Open / View Semester Schedule</a></p>`:'<p>No schedule has been posted yet.</p>';html+=`<div class="notice">${escapeHTML(x.notes||'')}</div></div>`;content.innerHTML=html;}
+async function saveSchedule(){const url=document.getElementById('scheduleUrl').value.trim();if(url&&!/^https:\/\//i.test(url)){alert('Enter a valid https:// link.');return;}await db.collection('settings').doc('schedule').set({semester:document.getElementById('scheduleSemester').value.trim(),url,notes:document.getElementById('scheduleNotes').value.trim(),updatedAt:SERVER_TIME(),updatedBy:currentUser.uid},{merge:true});alert('Schedule saved.');showPage('schedule');}
+async function registrationsPage(content){let q=db.collection('registrations');if(currentRole==='family')q=q.where('familyId','==',currentUser.uid);if(currentRole==='teacher')q=q.where('teacherUid','==',currentUser.uid);const snap=await q.get();let html=`<div class="card"><h2>${currentRole==='family'?'My Registrations':'Class Registrations'}</h2>`;if(snap.empty)html+='<p>No registrations yet.</p>';for(const d of snap.docs){const r=d.data();html+=`<div class="item"><h3>${escapeHTML(r.className)}</h3><p>${escapeHTML(r.studentName)} · ${escapeHTML(r.status)}</p>`;if(r.answers)for(const a of Object.values(r.answers))html+=`<p><strong>${escapeHTML(a.question)}:</strong> ${escapeHTML(Array.isArray(a.answer)?a.answer.join(', '):a.answer)}</p>`;if(currentRole==='teacher'||currentRole==='admin'){const f=await db.collection('families').doc(r.familyId).get(),child=(f.data()?.children||[]).find(c=>childLabel(c)===r.studentName);if(child)html+=`<div class="notice"><strong>Student information for class teacher</strong><p>Injuries: ${escapeHTML(child.injuries||'None listed')}</p><p>Allergies: ${escapeHTML(child.allergies||'None listed')} · EpiPen: ${escapeHTML(child.epipen||'Not specified')}</p><p>Accommodations: ${escapeHTML(child.accommodations||'None listed')}</p></div>`;}if(currentRole==='admin'&&r.status==='waitlisted')html+=`<button class="gold" onclick="promoteWaitlist('${d.id}')">Promote from Waitlist</button>`;if(currentRole==='admin')html+=`<button class="danger" onclick="cancelRegistration('${d.id}')">Cancel Registration</button>`;html+='</div>';}content.innerHTML=html+'</div>';}
+
 </script>
 </body>
 </html>
