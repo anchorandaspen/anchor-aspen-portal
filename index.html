@@ -12,7 +12,7 @@ body {
   margin: 0;
   font-family: Arial, sans-serif;
   background: #f5f4ed;
-  color: #263b30;
+  color: #294638;
 }
 
 header {
@@ -22,19 +22,12 @@ header {
   padding: 35px 15px;
 }
 
-header h1 {
-  margin: 0;
-  font-size: 30px;
-}
-
-header p {
-  margin-bottom: 0;
-  color: #e7d6a3;
-}
+header h1 { margin: 0; }
+header p { color: #e7d6a3; }
 
 main {
-  max-width: 440px;
-  margin: 40px auto;
+  max-width: 550px;
+  margin: 35px auto;
   padding: 25px;
   background: white;
   border-radius: 12px;
@@ -43,10 +36,16 @@ main {
 
 h2 { text-align: center; }
 
+label {
+  display: block;
+  font-weight: bold;
+  margin-top: 12px;
+}
+
 input {
   width: 100%;
   padding: 13px;
-  margin: 8px 0;
+  margin: 7px 0;
   border: 1px solid #ccc;
   border-radius: 6px;
   font-size: 16px;
@@ -55,7 +54,7 @@ input {
 button {
   width: 100%;
   padding: 13px;
-  margin-top: 12px;
+  margin: 9px 0;
   border: none;
   border-radius: 6px;
   background: #294638;
@@ -64,24 +63,30 @@ button {
   cursor: pointer;
 }
 
-button.secondary {
+.secondary {
   background: #d9c58b;
-  color: #263b30;
+  color: #294638;
 }
 
-.link {
-  text-align: center;
-  margin-top: 18px;
-  cursor: pointer;
-  color: #426b53;
-  text-decoration: underline;
+.child {
+  border: 1px solid #ddd;
+  padding: 15px;
+  margin: 15px 0;
+  border-radius: 8px;
+}
+
+.remove {
+  background: #eee;
+  color: #555;
 }
 
 #message {
   text-align: center;
-  margin-top: 18px;
+  margin: 15px 0;
   line-height: 1.5;
 }
+
+.hidden { display: none; }
 
 footer {
   text-align: center;
@@ -100,36 +105,64 @@ footer {
 </header>
 
 <main>
-  <h2 id="formTitle">Family Login</h2>
 
-  <div id="formArea">
-    <input id="email" type="email" placeholder="Email address">
-    <input id="password" type="password" placeholder="Password">
+<section id="loginSection">
+  <h2>Family Login</h2>
 
-    <div id="confirmArea" style="display:none;">
-      <input id="confirmPassword" type="password"
-      placeholder="Confirm password">
-    </div>
+  <label>Email Address</label>
+  <input id="email" type="email" placeholder="Email address">
 
-    <button id="mainButton">Log In</button>
+  <label>Password</label>
+  <input id="password" type="password" placeholder="Password">
 
-    <div class="link" id="toggleLink">
-      Need an account? Create one
-    </div>
+  <button id="loginButton">Log In</button>
+  <button id="createButton" class="secondary">Create Account</button>
+  <button id="resetButton" class="secondary">Forgot Password?</button>
+</section>
 
-    <div class="link" id="resetLink">
-      Forgot your password?
-    </div>
-  </div>
+<section id="applicationSection" class="hidden">
 
-  <div id="signedInArea" style="display:none;">
-    <p id="welcome"></p>
-    <p>Your account is connected, but family portal access
-    is not open yet.</p>
-    <button id="logoutButton">Log Out</button>
-  </div>
+  <h2>Family Application</h2>
 
-  <div id="message"></div>
+  <p>Please complete your family information.</p>
+
+  <form id="familyForm">
+
+    <label>Parent First Name</label>
+    <input id="parentFirst" required>
+
+    <label>Parent Last Name</label>
+    <input id="parentLast" required>
+
+    <label>Family Name</label>
+    <input id="familyName" required>
+
+    <label>Phone Number</label>
+    <input id="phone" type="tel" required>
+
+    <h3>Children</h3>
+
+    <div id="childrenContainer"></div>
+
+    <button type="button" id="addChild" class="secondary">
+      + Add Another Child
+    </button>
+
+    <button type="submit" id="submitButton">
+      Submit Family Application
+    </button>
+
+  </form>
+</section>
+
+<section id="statusSection" class="hidden">
+  <h2>Family Application</h2>
+  <p id="statusMessage"></p>
+  <button id="logoutButton">Log Out</button>
+</section>
+
+<div id="message"></div>
+
 </main>
 
 <footer>
@@ -137,6 +170,7 @@ footer {
 </footer>
 
 <script type="module">
+
 import { initializeApp }
 from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 
@@ -149,6 +183,14 @@ import {
   signOut
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 
+import {
+  getFirestore,
+  doc,
+  getDoc,
+  setDoc,
+  serverTimestamp
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+
 const firebaseConfig = {
   apiKey: "AIzaSyD7yk5w4Pyptm1XP_L0YdpGnGyP8A9TUgs",
   authDomain: "anchor-and-aspen-family-portal.firebaseapp.com",
@@ -160,90 +202,194 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
+const db = getFirestore(app);
 
-let creatingAccount = false;
-
-const email = document.getElementById("email");
-const password = document.getElementById("password");
-const confirmPassword = document.getElementById("confirmPassword");
 const message = document.getElementById("message");
+
+let currentUser = null;
 
 function showMessage(text) {
   message.textContent = text;
 }
 
-document.getElementById("toggleLink").onclick = () => {
-  creatingAccount = !creatingAccount;
+function showSection(section) {
+  ["loginSection", "applicationSection", "statusSection"]
+    .forEach(id => {
+      document.getElementById(id).classList.add("hidden");
+    });
 
-  document.getElementById("formTitle").textContent =
-    creatingAccount ? "Create Family Account" : "Family Login";
-
-  document.getElementById("mainButton").textContent =
-    creatingAccount ? "Create Account" : "Log In";
-
-  document.getElementById("toggleLink").textContent =
-    creatingAccount ? "Already have an account? Log in" :
-    "Need an account? Create one";
-
-  document.getElementById("confirmArea").style.display =
-    creatingAccount ? "block" : "none";
-
-  document.getElementById("resetLink").style.display =
-    creatingAccount ? "none" : "block";
-
+  document.getElementById(section).classList.remove("hidden");
   showMessage("");
-};
+}
 
-document.getElementById("mainButton").onclick = async () => {
-  const userEmail = email.value.trim();
-  const userPassword = password.value;
+function addChild() {
+  const container = document.getElementById("childrenContainer");
 
-  if (!userEmail || !userPassword) {
-    showMessage("Please enter your email and password.");
+  const child = document.createElement("div");
+  child.className = "child";
+
+  child.innerHTML = `
+    <h3>Child Information</h3>
+
+    <label>First Name</label>
+    <input class="childFirst" required>
+
+    <label>Last Name</label>
+    <input class="childLast" required>
+
+    <label>Age</label>
+    <input class="childAge"
+      type="number"
+      min="1"
+      max="19"
+      placeholder="Child's age"
+      required>
+
+    <button type="button" class="remove">
+      Remove Child
+    </button>
+  `;
+
+  child.querySelector(".remove").onclick = () => {
+    if (container.children.length > 1) {
+      child.remove();
+    } else {
+      showMessage("At least one child is required.");
+    }
+  };
+
+  container.appendChild(child);
+}
+
+document.getElementById("addChild").onclick = addChild;
+
+addChild();
+
+document.getElementById("createButton").onclick = async () => {
+  const email = document.getElementById("email").value.trim();
+  const password = document.getElementById("password").value;
+
+  if (!email || password.length < 6) {
+    showMessage("Enter a valid email and a password of at least 6 characters.");
     return;
   }
 
   try {
-    showMessage("Please wait...");
+    showMessage("Creating your account...");
 
-    if (creatingAccount) {
-      if (userPassword !== confirmPassword.value) {
-        showMessage("Your passwords do not match.");
-        return;
-      }
-
-      if (userPassword.length < 6) {
-        showMessage("Your password must be at least 6 characters.");
-        return;
-      }
-
-      await createUserWithEmailAndPassword(
-        auth, userEmail, userPassword
-      );
-
-      showMessage("Account created! The family portal is not open yet. Please wait for further instructions.");
-    } else {
-      await signInWithEmailAndPassword(
-        auth, userEmail, userPassword
-      );
-    }
+    await createUserWithEmailAndPassword(auth, email, password);
 
   } catch (error) {
-    showMessage("Something went wrong: " + error.message);
+    showMessage(error.message);
   }
 };
 
-document.getElementById("resetLink").onclick = async () => {
-  if (!email.value.trim()) {
+document.getElementById("loginButton").onclick = async () => {
+  const email = document.getElementById("email").value.trim();
+  const password = document.getElementById("password").value;
+
+  try {
+    showMessage("Logging in...");
+    await signInWithEmailAndPassword(auth, email, password);
+  } catch (error) {
+    showMessage(error.message);
+  }
+};
+
+document.getElementById("resetButton").onclick = async () => {
+  const email = document.getElementById("email").value.trim();
+
+  if (!email) {
     showMessage("Enter your email address first.");
     return;
   }
 
   try {
-    await sendPasswordResetEmail(auth, email.value.trim());
+    await sendPasswordResetEmail(auth, email);
     showMessage("Password reset email sent. Check your inbox.");
   } catch (error) {
-    showMessage("Unable to send reset email: " + error.message);
+    showMessage(error.message);
+  }
+};
+
+onAuthStateChanged(auth, async (user) => {
+  currentUser = user;
+
+  if (!user) {
+    showSection("loginSection");
+    return;
+  }
+
+  try {
+    const familyRef = doc(db, "families", user.uid);
+    const familySnap = await getDoc(familyRef);
+
+    if (familySnap.exists()) {
+      const family = familySnap.data();
+
+      showSection("statusSection");
+
+      document.getElementById("statusMessage").textContent =
+        family.status === "approved"
+        ? "Your family application has been approved!"
+        : "Your application is pending administrator approval.";
+
+    } else {
+      showSection("applicationSection");
+    }
+
+  } catch (error) {
+    showMessage("Unable to load your family information. " + error.message);
+  }
+});
+
+document.getElementById("familyForm").onsubmit = async (event) => {
+  event.preventDefault();
+
+  if (!currentUser) {
+    showMessage("Please log in first.");
+    return;
+  }
+
+  const children = [];
+
+  document.querySelectorAll(".child").forEach(child => {
+    children.push({
+      firstName: child.querySelector(".childFirst").value.trim(),
+      lastName: child.querySelector(".childLast").value.trim(),
+      age: Number(child.querySelector(".childAge").value)
+    });
+  });
+
+  const familyData = {
+    parentFirstName: document.getElementById("parentFirst").value.trim(),
+    parentLastName: document.getElementById("parentLast").value.trim(),
+    familyName: document.getElementById("familyName").value.trim(),
+    phone: document.getElementById("phone").value.trim(),
+    email: currentUser.email,
+    children: children,
+    status: "pending",
+    createdAt: serverTimestamp()
+  };
+
+  try {
+    document.getElementById("submitButton").disabled = true;
+    showMessage("Submitting your application...");
+
+    await setDoc(
+      doc(db, "families", currentUser.uid),
+      familyData
+    );
+
+    showSection("statusSection");
+
+    document.getElementById("statusMessage").textContent =
+      "Your application has been submitted and is pending administrator approval.";
+
+  } catch (error) {
+    showMessage("Application could not be submitted: " + error.message);
+  } finally {
+    document.getElementById("submitButton").disabled = false;
   }
 };
 
@@ -251,17 +397,6 @@ document.getElementById("logoutButton").onclick = () => {
   signOut(auth);
 };
 
-onAuthStateChanged(auth, (user) => {
-  if (user) {
-    document.getElementById("formArea").style.display = "none";
-    document.getElementById("signedInArea").style.display = "block";
-    document.getElementById("welcome").textContent =
-      "Signed in as " + user.email;
-  } else {
-    document.getElementById("formArea").style.display = "block";
-    document.getElementById("signedInArea").style.display = "none";
-  }
-});
 </script>
 
 </body>
