@@ -794,34 +794,45 @@ async function addClass() {
 // CLASS REGISTRATION
 // -------------------------------------
 
+
 async function registerForClass(classId) {
-  const students = await db.collection("students")
-    .where("familyId", "==", currentUser.uid).get();
-
-  if (students.empty) {
-    alert("Please add your students before registering for classes.");
-    return;
-  }
-
-  let options = "";
-
-  students.forEach(doc => {
-    const s = doc.data();
-    options += `<option value="${doc.id}">${escapeHTML(s.name)} (Age ${escapeHTML(s.age)})</option>`;
-  });
-
-  const selected = prompt(
-    "Enter the student ID shown below to register:\n" +
-    Array.from(students.docs).map(d =>
-      d.data().name + " — " + d.id
-    ).join("\n")
-  );
-
-  if (!selected || !students.docs.some(d => d.id === selected)) return;
-
-  const student = students.docs.find(d => d.id === selected).data();
-
   try {
+    const familyRef = db.collection("families").doc(currentUser.uid);
+    const familyDoc = await familyRef.get();
+
+    if (!familyDoc.exists) {
+      alert("Your family account could not be found.");
+      return;
+    }
+
+    const children = familyDoc.data().children || [];
+
+    if (children.length === 0) {
+      alert("Please add your children to your family account before registering.");
+      return;
+    }
+
+    const studentList = children.map((child, index) =>
+      `${index + 1}. ${child.firstName} ${child.lastName} — Age ${child.age}`
+    ).join("\n");
+
+    const choice = prompt(
+      "Which student would you like to register?\n\n" + studentList +
+      "\n\nEnter the student's number:"
+    );
+
+    if (!choice) return;
+
+    const index = Number(choice) - 1;
+
+    if (!Number.isInteger(index) || index < 0 || index >= children.length) {
+      alert("Please enter a valid student number.");
+      return;
+    }
+
+    const student = children[index];
+    const studentId = `${currentUser.uid}_child_${index}`;
+
     const classRef = db.collection("classes").doc(classId);
     const registrationRef = db.collection("registrations").doc();
 
@@ -836,14 +847,19 @@ async function registerForClass(classId) {
         throw new Error("This student does not meet the class age requirements.");
       }
 
-      if (c.active !== true) throw new Error("This class is not open.");
+      if (c.active !== true) {
+        throw new Error("This class is not open.");
+      }
 
-      const existing = await db.collection("registrations")
-        .where("studentId", "==", selected)
-        .where("classId", "==", classId)
-        .get();
+      const existingQuery = db.collection("registrations")
+        .where("studentId", "==", studentId)
+        .where("classId", "==", classId);
 
-      if (!existing.empty) throw new Error("This student is already registered or waitlisted for this class.");
+      const existing = await transaction.get(existingQuery);
+
+      if (!existing.empty) {
+        throw new Error("This student is already registered or waitlisted for this class.");
+      }
 
       const status = (c.enrolledCount || 0) < c.capacity
         ? "registered"
@@ -851,8 +867,9 @@ async function registerForClass(classId) {
 
       transaction.set(registrationRef, {
         familyId: currentUser.uid,
-        studentId: selected,
-        studentName: student.name,
+        studentId,
+        studentName: `${student.firstName} ${student.lastName}`,
+        studentAge: student.age,
         classId,
         className: c.name,
         status,
