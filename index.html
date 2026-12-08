@@ -139,13 +139,18 @@ button.danger {
 }
 
 nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
   margin-bottom: 20px;
 }
 
-nav button { flex: 1; min-width: 110px; }
+nav button {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  white-space: normal;
+}
 
 .hidden { display: none !important; }
 
