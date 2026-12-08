@@ -908,42 +908,222 @@ async function registrationsPage(content) {
   content.innerHTML = html;
 }
 
-// -------------------------------------
-// FAMILY ADMINISTRATION
-// -------------------------------------
+
+ // -------------------------------------
+ // FAMILY ADMINISTRATION
+ // -------------------------------------
 
 async function familiesPage(content) {
   const families = await db.collection("families").get();
+  const students = await db.collection("students").get();
+
+  const studentsByFamily = {};
+
+  students.forEach(doc => {
+    const student = doc.data();
+    const familyId = student.familyId;
+
+    if (!studentsByFamily[familyId]) {
+      studentsByFamily[familyId] = [];
+    }
+
+    studentsByFamily[familyId].push({
+      id: doc.id,
+      ...student
+    });
+  });
+
+  const pending = families.docs.filter(doc =>
+    doc.data().approved !== true
+  ).length;
 
   let html = `
     <div class="card">
+      <h2>Family Management</h2>
+      <div class="grid">
+        <div class="stat">
+          <strong>${families.size}</strong>
+          Total Families
+        </div>
+        <div class="stat">
+          <strong>${pending}</strong>
+          Pending Approval
+        </div>
+        <div class="stat">
+          <strong>${students.size}</strong>
+          Students
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
       <h2>Family Accounts</h2>
+      <input id="familySearch"
+        placeholder="Search families by name or email"
+        oninput="filterFamilies()">
+
+      <div id="familyList">
   `;
 
   families.forEach(doc => {
     const f = doc.data();
+    const familyStudents = studentsByFamily[doc.id] || [];
 
     html += `
-      <div class="item">
+      <div class="item family-item">
         <h3>${escapeHTML(f.parentName || "New Family")}</h3>
-        <p>${escapeHTML(f.email)}</p>
-        <p>${escapeHTML(f.phone || "")}</p>
-        <p>Approval: ${f.approved ? "Approved" : "Pending"}</p>
+        <p>${escapeHTML(f.email || "")}</p>
+        <p>${escapeHTML(f.phone || "No phone listed")}</p>
+        <p>
+          Status:
+          <strong>${f.approved === true ? "Approved" : "Pending"}</strong>
+        </p>
 
-        ${!f.approved ? `
-          <button onclick="approveFamily('${doc.id}')">Approve Family</button>
+        <p>${familyStudents.length} student(s)</p>
+
+        <button onclick="editFamily('${doc.id}')">
+          Edit Family
+        </button>
+
+        <button class="light"
+          onclick="addStudentForFamily('${doc.id}')">
+          Add Student
+        </button>
+
+        ${f.approved !== true ? `
+          <button class="gold"
+            onclick="approveFamily('${doc.id}')">
+            Approve Family
+          </button>
         ` : ""}
+
+        <div class="notice">
+          <strong>Children</strong>
+          ${familyStudents.length
+            ? familyStudents.map(s => `
+              <div class="item">
+                ${escapeHTML(s.name || "Unnamed")}
+                — Age ${escapeHTML(s.age ?? "")}
+                <button class="light"
+                  onclick="editFamilyStudent('${s.id}')">
+                  Edit
+                </button>
+              </div>
+            `).join("")
+            : "<p>No students added yet.</p>"
+          }
+        </div>
       </div>
     `;
   });
 
-  html += `</div>`;
+  html += `
+      </div>
+    </div>
+  `;
+
   content.innerHTML = html;
 }
 
+function filterFamilies() {
+  const search = document.getElementById("familySearch")
+    .value.toLowerCase();
+
+  document.querySelectorAll(".family-item").forEach(item => {
+    item.style.display =
+      item.textContent.toLowerCase().includes(search) ? "" : "none";
+  });
+}
+
 async function approveFamily(id) {
+  if (!confirm("Approve this family account?")) return;
+
   await db.collection("families").doc(id).update({
     approved: true
+  });
+
+  showPage("families");
+}
+
+async function editFamily(id) {
+  const ref = db.collection("families").doc(id);
+  const doc = await ref.get();
+
+  if (!doc.exists) {
+    alert("Family not found.");
+    return;
+  }
+
+  const f = doc.data();
+
+  const parentName = prompt(
+    "Parent / Guardian Name:",
+    f.parentName || ""
+  );
+  if (parentName === null) return;
+
+  const phone = prompt("Phone Number:", f.phone || "");
+  if (phone === null) return;
+
+  await ref.update({
+    parentName: parentName.trim(),
+    phone: phone.trim()
+  });
+
+  showPage("families");
+}
+
+async function addStudentForFamily(familyId) {
+  const name = prompt("Student's full name:");
+  if (!name || !name.trim()) return;
+
+  const ageInput = prompt("Student's age:");
+  if (ageInput === null) return;
+
+  const age = Number(ageInput);
+
+  if (!Number.isInteger(age) || age < 1 || age > 25) {
+    alert("Please enter a valid age.");
+    return;
+  }
+
+  await db.collection("students").add({
+    name: name.trim(),
+    age,
+    familyId,
+    createdAt: firebase.firestore.FieldValue.serverTimestamp()
+  });
+
+  showPage("families");
+}
+
+async function editFamilyStudent(id) {
+  const ref = db.collection("students").doc(id);
+  const doc = await ref.get();
+
+  if (!doc.exists) {
+    alert("Student not found.");
+    return;
+  }
+
+  const s = doc.data();
+
+  const name = prompt("Student's name:", s.name || "");
+  if (name === null) return;
+
+  const ageInput = prompt("Student's age:", s.age || "");
+  if (ageInput === null) return;
+
+  const age = Number(ageInput);
+
+  if (!name.trim() || !Number.isInteger(age) || age < 1 || age > 25) {
+    alert("Please enter a valid name and age.");
+    return;
+  }
+
+  await ref.update({
+    name: name.trim(),
+    age
   });
 
   showPage("families");
