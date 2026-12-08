@@ -3,7 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Anchor + Aspen Family Portal</title>
+<title>Anchor + Aspen | Family Portal</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=Lato:wght@300;400;700&display=swap" rel="stylesheet">
 
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
@@ -11,139 +13,204 @@
 
 <style>
 :root {
-  --green: #254d3b;
-  --gold: #d5aa53;
-  --cream: #faf8f1;
-  --light: #e9eee8;
-  --text: #333;
+  --green: #254D3B;
+  --dark: #193629;
+  --gold: #D5AA53;
+  --cream: #FAF8F1;
+  --white: #FFFFFF;
+  --text: #34443A;
+  --muted: #788277;
+  --border: #E6E1D5;
 }
 
 * { box-sizing: border-box; }
 
 body {
   margin: 0;
-  font-family: Georgia, serif;
   background: var(--cream);
   color: var(--text);
+  font-family: 'Lato', sans-serif;
 }
 
 header {
   background: var(--green);
   color: white;
+  padding: 22px;
   text-align: center;
-  padding: 30px 15px;
-  border-bottom: 5px solid var(--gold);
+  border-bottom: 4px solid var(--gold);
 }
 
 header h1 {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 38px;
   margin: 0;
-  font-size: 30px;
+  font-weight: 600;
 }
 
 header p {
-  color: #e6d4a9;
-  font-style: italic;
+  margin: 5px 0 0;
+  color: #EAD9B4;
+  letter-spacing: 2px;
+  font-size: 11px;
+  text-transform: uppercase;
 }
 
-nav {
+main {
+  max-width: 1050px;
+  margin: 30px auto;
+  padding: 0 16px 50px;
+}
+
+h2, h3 {
+  font-family: 'Cormorant Garamond', serif;
+  color: var(--green);
+}
+
+h2 { font-size: 32px; }
+h3 { font-size: 24px; }
+
+.card {
   background: white;
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 24px;
+  margin-bottom: 20px;
+  box-shadow: 0 3px 12px rgba(30,50,35,.04);
+}
+
+.welcome {
+  text-align: center;
+  padding: 35px 20px;
+}
+
+.welcome h2 {
+  font-size: 42px;
+  margin-bottom: 5px;
+}
+
+.welcome p {
+  max-width: 650px;
+  margin: 10px auto;
+  line-height: 1.7;
+}
+
+input, select, textarea {
+  display: block;
+  width: 100%;
   padding: 12px;
-  box-shadow: 0 2px 5px #ddd;
+  margin: 9px 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: inherit;
+  background: white;
+}
+
+label {
+  font-size: 13px;
+  font-weight: bold;
+  color: var(--green);
 }
 
 button {
   background: var(--green);
   color: white;
   border: none;
-  padding: 11px 17px;
-  border-radius: 5px;
+  padding: 12px 20px;
+  border-radius: 6px;
   cursor: pointer;
-  font-size: 14px;
+  font: inherit;
+  margin: 4px;
 }
 
-button:hover {
-  opacity: .85;
-}
-
-button.secondary {
-  background: #777;
-}
+button:hover { background: var(--dark); }
 
 button.gold {
   background: var(--gold);
-  color: #222;
+  color: var(--dark);
 }
 
-main {
-  max-width: 1000px;
-  margin: 25px auto;
-  padding: 15px;
+button.light {
+  background: #EDE9DD;
+  color: var(--green);
 }
 
-.card {
-  background: white;
-  border-radius: 9px;
-  padding: 22px;
+button.danger {
+  background: #9A4545;
+}
+
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
   margin-bottom: 20px;
-  box-shadow: 0 2px 8px #ddd;
 }
 
-h2 {
-  color: var(--green);
-  border-bottom: 1px solid #ddd;
-  padding-bottom: 9px;
+nav button { flex: 1; min-width: 110px; }
+
+.hidden { display: none !important; }
+
+.notice {
+  padding: 13px;
+  background: #F3F0E5;
+  border-left: 4px solid var(--gold);
+  margin: 15px 0;
+  line-height: 1.5;
 }
 
-input, select, textarea {
-  width: 100%;
-  padding: 12px;
-  margin: 7px 0 14px;
-  border: 1px solid #ccc;
-  border-radius: 5px;
-  font-size: 15px;
+.success {
+  background: #E9F2E9;
+  border-left: 4px solid #54865B;
 }
 
-label {
-  font-weight: bold;
+.error {
+  background: #F8EAEA;
+  border-left: 4px solid #A34D4D;
 }
 
-.hidden {
-  display: none !important;
+.item {
+  border-bottom: 1px solid var(--border);
+  padding: 15px 0;
 }
 
-.class-card {
-  border: 1px solid #ddd;
-  border-left: 5px solid var(--gold);
-  padding: 17px;
-  margin: 12px 0;
-  border-radius: 5px;
-}
+.item:last-child { border-bottom: none; }
 
-.status {
-  color: var(--green);
-  font-weight: bold;
+.item h3 { margin: 0 0 5px; }
+
+.small {
+  color: var(--muted);
+  font-size: 13px;
 }
 
 footer {
   text-align: center;
   padding: 25px;
-  color: #777;
+  color: var(--muted);
+  font-size: 12px;
 }
 
-.notice {
-  background: var(--light);
-  padding: 15px;
-  border-radius: 5px;
-  margin-bottom: 15px;
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 15px;
 }
 
-@media(max-width:600px) {
-  header h1 { font-size: 25px; }
-  main { padding: 10px; }
+.stat {
+  background: #F5F2E9;
+  padding: 18px;
+  border-radius: 8px;
+}
+
+.stat strong {
+  display: block;
+  font-size: 28px;
+  color: var(--green);
+  font-family: 'Cormorant Garamond', serif;
+}
+
+hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 22px 0;
 }
 </style>
 </head>
@@ -151,210 +218,84 @@ footer {
 <body>
 
 <header>
-<h1>⚓ Anchor + Aspen</h1>
-<p>Anchored in Christ Through Changing Seasons</p>
-<div>Family Portal</div>
+  <h1>⚓ Anchor + Aspen</h1>
+  <p>Anchored in Christ Through Changing Seasons</p>
 </header>
-
-<nav id="navigation" class="hidden">
-<button onclick="showPage('home')">Home</button>
-<button onclick="showPage('family')">My Family</button>
-<button onclick="showPage('classes')">Classes</button>
-<button onclick="showPage('registration')">Registration</button>
-<button onclick="showPage('announcements')">Announcements</button>
-<button id="adminNav" class="hidden" onclick="showPage('admin')">Admin</button>
-<button class="secondary" onclick="logout()">Log Out</button>
-</nav>
 
 <main>
 
-<section id="loginPage" class="card">
-<h2>Welcome to Anchor + Aspen</h2>
-<p>Sign in with your Google account to access your family portal.</p>
-<button onclick="login()">Sign in with Google</button>
-<p id="loginError"></p>
+<!-- WELCOME / LOGIN -->
+<section id="loginScreen">
+
+  <div class="card welcome">
+    <h2>Welcome to Our Family Portal</h2>
+
+    <p>
+      Anchor + Aspen is a Christ-centered homeschool community
+      built around meaningful relationships, hands-on learning,
+      shared experiences, and affordable enrichment opportunities.
+    </p>
+
+    <p>
+      This private portal helps our families, teachers, and
+      administrators stay connected and organized throughout
+      the semester.
+    </p>
+  </div>
+
+  <div class="card" style="max-width:500px;margin:auto;">
+    <h2>Family & Teacher Login</h2>
+
+    <div id="loginMessage"></div>
+
+    <label>Email Address</label>
+    <input id="email" type="email" placeholder="Email address">
+
+    <label>Password</label>
+    <input id="password" type="password" placeholder="Password">
+
+    <button onclick="login()">Log In</button>
+    <button class="light" onclick="createAccount()">Create Family Account</button>
+
+    <p class="small">
+      Teachers and administrators should use their assigned accounts.
+    </p>
+  </div>
+
 </section>
 
-<section id="home" class="hidden">
-<div class="card">
-<h2>Welcome!</h2>
-<p id="welcomeMessage"></p>
-<div class="notice">
-Welcome to the Anchor + Aspen family portal. Here you can manage your family information, view classes, and register students.
-</div>
-</div>
+<!-- APPLICATION -->
+<section id="appScreen" class="hidden">
 
-<div class="card">
-<h2>Latest Announcements</h2>
-<div id="homeAnnouncements"></div>
-</div>
-</section>
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;">
+      <div>
+        <h2 id="dashboardTitle">Dashboard</h2>
+        <p class="small" id="userEmail"></p>
+      </div>
+      <button class="light" onclick="logout()">Log Out</button>
+    </div>
+  </div>
 
-<section id="family" class="hidden">
-<div class="card">
-<h2>My Family</h2>
+  <nav id="navigation"></nav>
 
-<label>Parent Name</label>
-<input id="parentName" placeholder="Parent/Guardian Name">
-
-<label>Phone Number</label>
-<input id="phone" placeholder="Phone Number">
-
-<label>Email</label>
-<input id="email" disabled>
-
-<label>Family Status</label>
-<select id="familyStatus">
-<option value="returning">Returning Family</option>
-<option value="new">New Family</option>
-</select>
-
-<button onclick="saveFamily()">Save Family Information</button>
-</div>
-
-<div class="card">
-<h2>My Students</h2>
-<div id="studentList"></div>
-
-<h3>Add a Student</h3>
-<label>Student Name</label>
-<input id="studentName">
-
-<label>Grade</label>
-<select id="studentGrade">
-<option>Preschool</option>
-<option>Kindergarten</option>
-<option>1st</option>
-<option>2nd</option>
-<option>3rd</option>
-<option>4th</option>
-<option>5th</option>
-<option>6th</option>
-<option>7th</option>
-<option>8th</option>
-<option>9th</option>
-<option>10th</option>
-<option>11th</option>
-<option>12th</option>
-</select>
-
-<button onclick="addStudent()">Add Student</button>
-</div>
-</section>
-
-<section id="classes" class="hidden">
-<div class="card">
-<h2>Available Classes</h2>
-<div id="classList">Loading classes...</div>
-</div>
-</section>
-
-<section id="registration" class="hidden">
-<div class="card">
-<h2>Class Registration</h2>
-<div id="registrationStatus"></div>
-<div id="registrationClasses"></div>
-</div>
-</section>
-
-<section id="announcements" class="hidden">
-<div class="card">
-<h2>Announcements</h2>
-<div id="announcementList"></div>
-</div>
-</section>
-
-<section id="admin" class="hidden">
-
-<div class="card">
-<h2>Administrator Dashboard</h2>
-<p>Manage Anchor + Aspen registrations and families.</p>
-</div>
-
-<div class="card">
-<h2>Registration Settings</h2>
-
-<label>Registration Status</label>
-<select id="regOpen">
-<option value="closed">Closed</option>
-<option value="returning">Returning Families Only</option>
-<option value="all">Open to All Approved Families</option>
-</select>
-
-<label>Returning Family Opening Date/Time</label>
-<input type="datetime-local" id="returningDate">
-
-<label>New Family Opening Date/Time</label>
-<input type="datetime-local" id="newDate">
-
-<label>Registration Deadline</label>
-<input type="datetime-local" id="deadline">
-
-<button onclick="saveSettings()">Save Registration Settings</button>
-</div>
-
-<div class="card">
-<h2>Add a Class</h2>
-
-<label>Class Name</label>
-<input id="newClassName">
-
-<label>Description</label>
-<textarea id="newClassDescription"></textarea>
-
-<label>Teacher</label>
-<input id="newTeacher">
-
-<label>Day/Time</label>
-<input id="newClassTime">
-
-<label>Grade Range</label>
-<input id="newClassGrades">
-
-<label>Capacity</label>
-<input type="number" id="newCapacity" min="1">
-
-<label>Tuition</label>
-<input type="number" id="newTuition" min="0">
-
-<button onclick="addClass()">Add Class</button>
-</div>
-
-<div class="card">
-<h2>Manage Classes</h2>
-<div id="adminClasses"></div>
-</div>
-
-<div class="card">
-<h2>Manage Families</h2>
-<div id="adminFamilies"></div>
-</div>
-
-<div class="card">
-<h2>Registrations</h2>
-<div id="adminRegistrations"></div>
-</div>
-
-<div class="card">
-<h2>Post Announcement</h2>
-<textarea id="announcementText" placeholder="Write an announcement..."></textarea>
-<button onclick="postAnnouncement()">Publish Announcement</button>
-</div>
+  <div id="dashboardContent"></div>
 
 </section>
 
 </main>
 
 <footer>
-Anchor + Aspen Homeschool Co-op
-<br>
-Anchored in Christ Through Changing Seasons
+  Anchor + Aspen Homeschool Co-op
+  <br>
+  A community of learning, faith, and friendship.
 </footer>
 
 <script>
 
+// -------------------------------------
 // FIREBASE CONFIGURATION
-// Replace these values with your Firebase Web App configuration.
+// -------------------------------------
 
 const firebaseConfig = {
   apiKey: "AIzaSyD7yk5w4Pyptm1XP_L0YdpGnGyP8A9TUgs",
@@ -370,615 +311,863 @@ firebase.initializeApp(firebaseConfig);
 const auth = firebase.auth();
 const db = firebase.firestore();
 
-let user = null;
-let isAdmin = false;
+let currentUser = null;
+let currentRole = null;
 let currentFamily = null;
+let currentPage = "home";
 
-// LOGIN
+// -------------------------------------
+// AUTHENTICATION
+// -------------------------------------
+
+function showMessage(id, message, type = "") {
+  document.getElementById(id).innerHTML =
+    `<div class="notice ${type}">${escapeHTML(message)}</div>`;
+}
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, c => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[c]);
+}
 
 async function login() {
+  const email = document.getElementById("email").value.trim();
+  const password = document.getElementById("password").value;
+
   try {
-    const provider = new firebase.auth.GoogleAuthProvider();
-    await auth.signInWithPopup(provider);
-  } catch(error) {
-    document.getElementById("loginError").textContent = error.message;
+    await auth.signInWithEmailAndPassword(email, password);
+  } catch (error) {
+    showMessage("loginMessage", error.message, "error");
+  }
+}
+
+async function createAccount() {
+  const email = document.getElementById("email").value.trim();
+  const password = document.getElementById("password").value;
+
+  if (!email || password.length < 6) {
+    showMessage(
+      "loginMessage",
+      "Enter an email and a password of at least 6 characters.",
+      "error"
+    );
+    return;
+  }
+
+  try {
+    const result = await auth.createUserWithEmailAndPassword(email, password);
+
+    await db.collection("families").doc(result.user.uid).set({
+      email: email,
+      parentName: "",
+      phone: "",
+      approved: false,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+
+    showMessage(
+      "loginMessage",
+      "Your account has been created. An administrator must approve your family account before you can use the portal.",
+      "success"
+    );
+
+  } catch (error) {
+    showMessage("loginMessage", error.message, "error");
   }
 }
 
 async function logout() {
   await auth.signOut();
-  location.reload();
 }
 
-// AUTHENTICATION
+auth.onAuthStateChanged(async user => {
+  currentUser = user;
 
-auth.onAuthStateChanged(async currentUser => {
-
-  user = currentUser;
-
-  if(!user) {
-    document.getElementById("loginPage").classList.remove("hidden");
-    document.getElementById("navigation").classList.add("hidden");
+  if (!user) {
+    document.getElementById("loginScreen").classList.remove("hidden");
+    document.getElementById("appScreen").classList.add("hidden");
     return;
   }
 
-  document.getElementById("loginPage").classList.add("hidden");
-  document.getElementById("navigation").classList.remove("hidden");
+  document.getElementById("loginScreen").classList.add("hidden");
+  document.getElementById("appScreen").classList.remove("hidden");
 
-  document.getElementById("email").value = user.email;
+  document.getElementById("userEmail").textContent = user.email;
 
-  const adminDoc = await db.collection("admins").doc(user.uid).get();
-
-  isAdmin = adminDoc.exists;
-
-  if(isAdmin) {
-    document.getElementById("adminNav").classList.remove("hidden");
-  }
-
-  await loadFamily();
-  await loadAnnouncements();
-  await loadClasses();
-  await loadSettings();
-
-  document.getElementById("welcomeMessage").textContent =
-    "Welcome, " + (user.displayName || "Anchor + Aspen Family") + "!";
-
-  showPage("home");
-
+  await loadUserRole();
 });
 
-// NAVIGATION
+// -------------------------------------
+// USER ROLES
+// -------------------------------------
 
-function showPage(page) {
+async function loadUserRole() {
+  const uid = currentUser.uid;
 
-  if(page === "admin" && !isAdmin) return;
+  try {
+    const adminDoc = await db.collection("admins").doc(uid).get();
 
-  document.querySelectorAll("main > section").forEach(section => {
-    section.classList.add("hidden");
-  });
+    if (adminDoc.exists && adminDoc.data().active === true) {
+      currentRole = "admin";
+      showDashboard();
+      return;
+    }
 
-  document.getElementById(page).classList.remove("hidden");
+    const teacherDoc = await db.collection("teachers").doc(uid).get();
 
-  if(page === "registration") loadRegistration();
-  if(page === "admin") loadAdmin();
-  if(page === "announcements") loadAnnouncements();
+    if (teacherDoc.exists && teacherDoc.data().active === true) {
+      currentRole = "teacher";
+      showDashboard();
+      return;
+    }
+
+    const familyDoc = await db.collection("families").doc(uid).get();
+
+    if (familyDoc.exists) {
+      currentFamily = familyDoc.data();
+
+      if (currentFamily.approved !== true) {
+        document.getElementById("dashboardTitle").textContent =
+          "Account Pending Approval";
+
+        document.getElementById("navigation").innerHTML = "";
+
+        document.getElementById("dashboardContent").innerHTML =
+          `<div class="card">
+            <h2>Welcome to Anchor + Aspen</h2>
+            <p>Your family account is awaiting administrator approval.
+            You will be able to access registration and family information
+            once your account is approved.</p>
+          </div>`;
+
+        return;
+      }
+
+      currentRole = "family";
+      showDashboard();
+      return;
+    }
+
+    document.getElementById("dashboardContent").innerHTML =
+      `<div class="card">
+        <h2>Account Not Set Up</h2>
+        <p>Please contact an administrator.</p>
+      </div>`;
+
+  } catch (error) {
+    document.getElementById("dashboardContent").innerHTML =
+      `<div class="notice error">Unable to load your account. ${escapeHTML(error.message)}</div>`;
+  }
 }
 
-// FAMILY INFORMATION
+// -------------------------------------
+// DASHBOARD NAVIGATION
+// -------------------------------------
 
-async function loadFamily() {
+function showDashboard() {
+  const nav = document.getElementById("navigation");
 
-  const doc = await db.collection("families").doc(user.uid).get();
+  if (currentRole === "family") {
+    document.getElementById("dashboardTitle").textContent = "Family Dashboard";
 
-  if(doc.exists) {
-    currentFamily = doc.data();
-
-    parentName.value = currentFamily.parentName || "";
-    phone.value = currentFamily.phone || "";
-    familyStatus.value = currentFamily.status || "new";
-
-  } else {
-    currentFamily = {};
+    nav.innerHTML = `
+      <button onclick="showPage('home')">Home</button>
+      <button onclick="showPage('profile')">Family Profile</button>
+      <button onclick="showPage('students')">My Students</button>
+      <button onclick="showPage('classes')">Classes</button>
+      <button onclick="showPage('registrations')">My Registrations</button>
+      <button onclick="showPage('announcements')">Announcements</button>
+    `;
   }
 
-  await loadStudents();
+  if (currentRole === "teacher") {
+    document.getElementById("dashboardTitle").textContent = "Teacher Dashboard";
+
+    nav.innerHTML = `
+      <button onclick="showPage('home')">Home</button>
+      <button onclick="showPage('myclasses')">My Classes</button>
+      <button onclick="showPage('attendance')">Attendance</button>
+      <button onclick="showPage('announcements')">Announcements</button>
+    `;
+  }
+
+  if (currentRole === "admin") {
+    document.getElementById("dashboardTitle").textContent = "Administrator Dashboard";
+
+    nav.innerHTML = `
+      <button onclick="showPage('home')">Overview</button>
+      <button onclick="showPage('families')">Families</button>
+      <button onclick="showPage('classes')">Classes</button>
+      <button onclick="showPage('registrations')">Registrations</button>
+      <button onclick="showPage('teachers')">Teachers</button>
+      <button onclick="showPage('attendance')">Attendance</button>
+      <button onclick="showPage('announcements')">Announcements</button>
+    `;
+  }
+
+  showPage("home");
 }
 
-async function saveFamily() {
+async function showPage(page) {
+  currentPage = page;
 
-  await db.collection("families").doc(user.uid).set({
-    parentName: parentName.value,
-    phone: phone.value,
-    email: user.email,
-    status: familyStatus.value,
-    uid: user.uid,
-    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-  }, {merge:true});
+  const content = document.getElementById("dashboardContent");
+  content.innerHTML = `<div class="card">Loading...</div>`;
 
-  alert("Family information saved!");
-  await loadFamily();
+  try {
+    if (page === "home") await homePage(content);
+    if (page === "profile") await profilePage(content);
+    if (page === "students") await studentsPage(content);
+    if (page === "classes") await classesPage(content);
+    if (page === "registrations") await registrationsPage(content);
+    if (page === "announcements") await announcementsPage(content);
+    if (page === "families") await familiesPage(content);
+    if (page === "teachers") await teachersPage(content);
+    if (page === "myclasses") await teacherClassesPage(content);
+    if (page === "attendance") await attendancePage(content);
+  } catch (error) {
+    content.innerHTML =
+      `<div class="notice error">${escapeHTML(error.message)}</div>`;
+  }
+}
+
+// -------------------------------------
+// HOME PAGE
+// -------------------------------------
+
+async function homePage(content) {
+  if (currentRole === "family") {
+    const students = await db.collection("students")
+      .where("familyId", "==", currentUser.uid).get();
+
+    const registrations = await db.collection("registrations")
+      .where("familyId", "==", currentUser.uid).get();
+
+    content.innerHTML = `
+      <div class="grid">
+        <div class="stat"><strong>${students.size}</strong>Students</div>
+        <div class="stat"><strong>${registrations.size}</strong>Registrations</div>
+      </div>
+      <div class="card">
+        <h2>Welcome, ${escapeHTML(currentFamily.parentName || "Anchor + Aspen Family")}</h2>
+        <p>We're glad you're here. Use the portal to manage your family information and class registrations.</p>
+        <div class="notice">
+          Day-to-day communication will continue through our family communication platform.
+        </div>
+      </div>
+    `;
+  }
+
+  if (currentRole === "teacher") {
+    content.innerHTML = `
+      <div class="card">
+        <h2>Welcome, Teacher!</h2>
+        <p>Use your dashboard to view your assigned classes and record attendance.</p>
+      </div>
+    `;
+  }
+
+  if (currentRole === "admin") {
+    const families = await db.collection("families").get();
+    const classes = await db.collection("classes").get();
+    const registrations = await db.collection("registrations").get();
+
+    content.innerHTML = `
+      <div class="grid">
+        <div class="stat"><strong>${families.size}</strong>Family Accounts</div>
+        <div class="stat"><strong>${classes.size}</strong>Classes</div>
+        <div class="stat"><strong>${registrations.size}</strong>Registrations</div>
+      </div>
+      <div class="card">
+        <h2>Administrator Overview</h2>
+        <p>Manage families, teachers, classes, registration, and attendance.</p>
+      </div>
+    `;
+  }
+}
+
+// -------------------------------------
+// FAMILY PROFILE
+// -------------------------------------
+
+async function profilePage(content) {
+  const family = (await db.collection("families")
+    .doc(currentUser.uid).get()).data() || {};
+
+  content.innerHTML = `
+    <div class="card">
+      <h2>Family Profile</h2>
+
+      <label>Parent / Guardian Name</label>
+      <input id="parentName" value="${escapeHTML(family.parentName || "")}">
+
+      <label>Email</label>
+      <input value="${escapeHTML(currentUser.email)}" disabled>
+
+      <label>Phone Number</label>
+      <input id="phone" value="${escapeHTML(family.phone || "")}">
+
+      <button onclick="saveProfile()">Save Profile</button>
+      <div id="profileMessage"></div>
+    </div>
+  `;
+}
+
+async function saveProfile() {
+  await db.collection("families").doc(currentUser.uid).update({
+    parentName: document.getElementById("parentName").value,
+    phone: document.getElementById("phone").value
+  });
+
+  showMessage("profileMessage", "Your profile has been saved.", "success");
+}
+
+// -------------------------------------
+// STUDENT PROFILES
+// -------------------------------------
+
+async function studentsPage(content) {
+  const students = await db.collection("students")
+    .where("familyId", "==", currentUser.uid).get();
+
+  let html = `
+    <div class="card">
+      <h2>My Students</h2>
+      <p>Add and manage the children in your family account.</p>
+
+      <label>Student Name</label>
+      <input id="studentName" placeholder="Student name">
+
+      <label>Age</label>
+      <input id="studentAge" type="number" min="1" max="25" placeholder="Age">
+
+      <button onclick="addStudent()">Add Student</button>
+    </div>
+
+    <div class="card">
+      <h2>Student List</h2>
+  `;
+
+  students.forEach(doc => {
+    const s = doc.data();
+
+    html += `
+      <div class="item">
+        <h3>${escapeHTML(s.name)}</h3>
+        <p>Age: ${escapeHTML(s.age)}</p>
+        <button class="danger" onclick="deleteStudent('${doc.id}')">Remove</button>
+      </div>
+    `;
+  });
+
+  html += `</div>`;
+  content.innerHTML = html;
 }
 
 async function addStudent() {
+  const name = document.getElementById("studentName").value.trim();
+  const age = Number(document.getElementById("studentAge").value);
 
-  const name = studentName.value.trim();
-
-  if(!name) {
-    alert("Please enter a student name.");
+  if (!name || !Number.isInteger(age) || age < 1 || age > 25) {
+    alert("Please enter a student name and valid age.");
     return;
   }
 
   await db.collection("students").add({
-    name: name,
-    grade: studentGrade.value,
-    familyId: user.uid,
+    name,
+    age,
+    familyId: currentUser.uid,
     createdAt: firebase.firestore.FieldValue.serverTimestamp()
   });
 
-  studentName.value = "";
-
-  await loadStudents();
+  showPage("students");
 }
 
-async function loadStudents() {
+async function deleteStudent(id) {
+  if (!confirm("Remove this student from your family profile?")) return;
 
-  const result = await db.collection("students")
-    .where("familyId","==",user.uid).get();
-
-  studentList.innerHTML = "";
-
-  result.forEach(doc => {
-    const s = doc.data();
-
-    studentList.innerHTML += `
-      <div class="class-card">
-        <strong>${escapeHTML(s.name)}</strong>
-        <p>${escapeHTML(s.grade)}</p>
-      </div>`;
-  });
+  await db.collection("students").doc(id).delete();
+  showPage("students");
 }
 
-// CLASSES
+// -------------------------------------
+// CLASS LISTINGS
+// -------------------------------------
 
-async function loadClasses() {
+async function classesPage(content) {
+  const classes = await db.collection("classes").where("active", "==", true).get();
 
-  const result = await db.collection("classes").get();
+  let html = `
+    <div class="card">
+      <h2>${currentRole === "admin" ? "Manage Classes" : "Available Classes"}</h2>
+  `;
 
-  classList.innerHTML = "";
-  adminClasses.innerHTML = "";
+  if (currentRole === "admin") {
+    html += `
+      <h3>Add a Class</h3>
 
-  result.forEach(doc => {
+      <label>Class Name</label>
+      <input id="newClassName" placeholder="Class name">
 
+      <label>Description</label>
+      <textarea id="newClassDescription" placeholder="Class description"></textarea>
+
+      <label>Minimum Age</label>
+      <input id="newClassMin" type="number" min="1">
+
+      <label>Maximum Age</label>
+      <input id="newClassMax" type="number" min="1">
+
+      <label>Capacity</label>
+      <input id="newClassCapacity" type="number" min="1">
+
+      <button onclick="addClass()">Create Class</button>
+      <hr>
+    `;
+  }
+
+  classes.forEach(doc => {
     const c = doc.data();
 
-    classList.innerHTML += `
-      <div class="class-card">
+    html += `
+      <div class="item">
         <h3>${escapeHTML(c.name)}</h3>
         <p>${escapeHTML(c.description || "")}</p>
-        <p>Teacher: ${escapeHTML(c.teacher || "TBA")}</p>
-        <p>${escapeHTML(c.time || "")}</p>
-        <p>Grades: ${escapeHTML(c.grades || "")}</p>
-        <p>Tuition: $${Number(c.tuition || 0)}</p>
-        <p>Capacity: ${Number(c.enrolled || 0)} / ${Number(c.capacity || 0)}</p>
-      </div>`;
+        <p class="small">
+          Ages ${escapeHTML(c.minAge)}–${escapeHTML(c.maxAge)}
+          · Capacity: ${escapeHTML(c.capacity)}
+        </p>
+    `;
 
-    adminClasses.innerHTML += `
-      <div class="class-card">
-        <strong>${escapeHTML(c.name)}</strong>
-        <p>${Number(c.enrolled || 0)} / ${Number(c.capacity || 0)} enrolled</p>
-        <button onclick="deleteClass('${doc.id}')">Delete Class</button>
-      </div>`;
+    if (currentRole === "family") {
+      html += `
+        <button onclick="registerForClass('${doc.id}')">
+          Register a Student
+        </button>
+      `;
+    }
+
+    html += `</div>`;
   });
+
+  html += `</div>`;
+  content.innerHTML = html;
 }
 
 async function addClass() {
+  const name = document.getElementById("newClassName").value.trim();
+  const description = document.getElementById("newClassDescription").value;
+  const minAge = Number(document.getElementById("newClassMin").value);
+  const maxAge = Number(document.getElementById("newClassMax").value);
+  const capacity = Number(document.getElementById("newClassCapacity").value);
 
-  if(!isAdmin) return;
-
-  const name = newClassName.value.trim();
-
-  if(!name) {
-    alert("Enter a class name.");
+  if (!name || minAge < 1 || maxAge < minAge || capacity < 1) {
+    alert("Please complete the class information correctly.");
     return;
   }
 
   await db.collection("classes").add({
     name,
-    description: newClassDescription.value,
-    teacher: newTeacher.value,
-    time: newClassTime.value,
-    grades: newClassGrades.value,
-    capacity: Number(newCapacity.value),
-    tuition: Number(newTuition.value),
-    enrolled: 0,
+    description,
+    minAge,
+    maxAge,
+    capacity,
+    enrolledCount: 0,
     active: true,
     createdAt: firebase.firestore.FieldValue.serverTimestamp()
   });
 
-  alert("Class added!");
-
-  newClassName.value = "";
-  newClassDescription.value = "";
-  newTeacher.value = "";
-  newClassTime.value = "";
-  newClassGrades.value = "";
-  newCapacity.value = "";
-  newTuition.value = "";
-
-  await loadClasses();
+  showPage("classes");
 }
 
-async function deleteClass(id) {
+// -------------------------------------
+// CLASS REGISTRATION
+// -------------------------------------
 
-  if(!isAdmin) return;
-
-  if(!confirm("Delete this class?")) return;
-
-  await db.collection("classes").doc(id).delete();
-
-  await loadClasses();
-}
-
-// REGISTRATION SETTINGS
-
-async function loadSettings() {
-
-  const doc = await db.collection("settings").doc("registration").get();
-
-  if(!doc.exists) return;
-
-  const s = doc.data();
-
-  if(isAdmin) {
-    regOpen.value = s.status || "closed";
-    returningDate.value = toLocalInput(s.returningDate);
-    newDate.value = toLocalInput(s.newDate);
-    deadline.value = toLocalInput(s.deadline);
-  }
-}
-
-function toLocalInput(timestamp) {
-
-  if(!timestamp) return "";
-
-  const date = timestamp.toDate
-    ? timestamp.toDate()
-    : new Date(timestamp);
-
-  const offset = date.getTimezoneOffset();
-
-  return new Date(date.getTime() - offset * 60000)
-    .toISOString().slice(0,16);
-}
-
-async function saveSettings() {
-
-  if(!isAdmin) return;
-
-  await db.collection("settings").doc("registration").set({
-
-    status: regOpen.value,
-
-    returningDate: returningDate.value
-      ? firebase.firestore.Timestamp.fromDate(new Date(returningDate.value))
-      : null,
-
-    newDate: newDate.value
-      ? firebase.firestore.Timestamp.fromDate(new Date(newDate.value))
-      : null,
-
-    deadline: deadline.value
-      ? firebase.firestore.Timestamp.fromDate(new Date(deadline.value))
-      : null
-
-  });
-
-  alert("Registration settings saved!");
-}
-
-// REGISTRATION
-
-async function loadRegistration() {
-
-  await loadSettings();
-
-  const settings = await db.collection("settings")
-    .doc("registration").get();
-
-  const s = settings.exists ? settings.data() : {};
-
-  const now = new Date();
-
-  let allowed = false;
-
-  if(s.status === "all") {
-    allowed = !s.newDate || now >= s.newDate.toDate();
-  }
-
-  if(s.status === "returning" &&
-     currentFamily.status === "returning") {
-    allowed = !s.returningDate || now >= s.returningDate.toDate();
-  }
-
-  if(s.status === "all" &&
-     currentFamily.status === "returning") {
-    allowed = !s.returningDate || now >= s.returningDate.toDate();
-  }
-
-  if(s.deadline && now > s.deadline.toDate()) {
-    allowed = false;
-  }
-
-  if(!allowed) {
-    registrationStatus.innerHTML =
-      '<div class="notice">Registration is currently closed or not yet open for your family.</div>';
-
-    registrationClasses.innerHTML = "";
-    return;
-  }
-
-  registrationStatus.innerHTML =
-    '<div class="notice">Registration is currently OPEN!</div>';
-
-  const result = await db.collection("classes").get();
-
-  registrationClasses.innerHTML = "";
-
-  result.forEach(doc => {
-
-    const c = doc.data();
-
-    if(c.active === false) return;
-
-    registrationClasses.innerHTML += `
-      <div class="class-card">
-        <h3>${escapeHTML(c.name)}</h3>
-        <p>${escapeHTML(c.description || "")}</p>
-        <p>Tuition: $${Number(c.tuition || 0)}</p>
-        <button onclick="registerStudent('${doc.id}')">
-          Register
-        </button>
-        <button class="secondary"
-          onclick="joinWaitlist('${doc.id}')">
-          Join Waitlist
-        </button>
-      </div>`;
-  });
-}
-
-async function registerStudent(classId) {
-
+async function registerForClass(classId) {
   const students = await db.collection("students")
-    .where("familyId","==",user.uid).get();
+    .where("familyId", "==", currentUser.uid).get();
 
-  if(students.empty) {
-    alert("Please add a student to your family account first.");
+  if (students.empty) {
+    alert("Please add your students before registering for classes.");
     return;
   }
 
-  const studentOptions = students.docs.map((doc,i) =>
-    `${i+1}. ${doc.data().name}`
-  ).join("\n");
+  let options = "";
 
-  const choice = prompt("Select student:\n" + studentOptions);
+  students.forEach(doc => {
+    const s = doc.data();
+    options += `<option value="${doc.id}">${escapeHTML(s.name)} (Age ${escapeHTML(s.age)})</option>`;
+  });
 
-  const index = Number(choice) - 1;
+  const selected = prompt(
+    "Enter the student ID shown below to register:\n" +
+    Array.from(students.docs).map(d =>
+      d.data().name + " — " + d.id
+    ).join("\n")
+  );
 
-  if(!Number.isInteger(index) ||
-     index < 0 ||
-     index >= students.docs.length) return;
+  if (!selected || !students.docs.some(d => d.id === selected)) return;
 
-  const student = students.docs[index];
-
-  const registrationRef = db.collection("registrations")
-    .doc(user.uid + "_" + student.id + "_" + classId);
-
-  const classRef = db.collection("classes").doc(classId);
+  const student = students.docs.find(d => d.id === selected).data();
 
   try {
+    const classRef = db.collection("classes").doc(classId);
+    const registrationRef = db.collection("registrations").doc();
 
     await db.runTransaction(async transaction => {
-
-      const existing = await transaction.get(registrationRef);
-
-      if(existing.exists) {
-        throw new Error("This student is already registered or waitlisted.");
-      }
-
       const classDoc = await transaction.get(classRef);
 
-      if(!classDoc.exists) {
-        throw new Error("Class not found.");
-      }
+      if (!classDoc.exists) throw new Error("Class not found.");
 
       const c = classDoc.data();
 
-      const enrolled = Number(c.enrolled || 0);
-      const capacity = Number(c.capacity || 0);
+      if (student.age < c.minAge || student.age > c.maxAge) {
+        throw new Error("This student does not meet the class age requirements.");
+      }
 
-      const status = enrolled < capacity
+      if (c.active !== true) throw new Error("This class is not open.");
+
+      const existing = await db.collection("registrations")
+        .where("studentId", "==", selected)
+        .where("classId", "==", classId)
+        .get();
+
+      if (!existing.empty) throw new Error("This student is already registered or waitlisted for this class.");
+
+      const status = (c.enrolledCount || 0) < c.capacity
         ? "registered"
         : "waitlisted";
 
-      if(status === "registered") {
-        transaction.update(classRef, {
-          enrolled: firebase.firestore.FieldValue.increment(1)
-        });
-      }
-
       transaction.set(registrationRef, {
-        familyId: user.uid,
-        studentId: student.id,
-        studentName: student.data().name,
+        familyId: currentUser.uid,
+        studentId: selected,
+        studentName: student.name,
         classId,
         className: c.name,
         status,
         createdAt: firebase.firestore.FieldValue.serverTimestamp()
       });
 
+      if (status === "registered") {
+        transaction.update(classRef, {
+          enrolledCount: firebase.firestore.FieldValue.increment(1)
+        });
+      }
     });
 
-    alert("Registration submitted!");
+    alert("Your registration request has been submitted.");
+    showPage("registrations");
 
-    await loadClasses();
-
-  } catch(error) {
+  } catch (error) {
     alert(error.message);
   }
 }
 
-async function joinWaitlist(classId) {
+// -------------------------------------
+// REGISTRATION LIST
+// -------------------------------------
 
-  const students = await db.collection("students")
-    .where("familyId","==",user.uid).get();
+async function registrationsPage(content) {
+  let query = db.collection("registrations");
 
-  if(students.empty) {
-    alert("Add a student first.");
-    return;
+  if (currentRole === "family") {
+    query = query.where("familyId", "==", currentUser.uid);
   }
 
-  const choice = prompt(
-    "Enter the student number:\n" +
-    students.docs.map((d,i) =>
-      `${i+1}. ${d.data().name}`).join("\n")
-  );
+  const registrations = await query.get();
 
-  const index = Number(choice) - 1;
+  let html = `
+    <div class="card">
+      <h2>Registrations</h2>
+  `;
 
-  if(!Number.isInteger(index) ||
-     index < 0 ||
-     index >= students.docs.length) return;
+  registrations.forEach(doc => {
+    const r = doc.data();
 
-  const student = students.docs[index];
-
-  const ref = db.collection("registrations")
-    .doc(user.uid + "_" + student.id + "_" + classId);
-
-  const existing = await ref.get();
-
-  if(existing.exists) {
-    alert("This student already has a registration for this class.");
-    return;
-  }
-
-  const classDoc = await db.collection("classes").doc(classId).get();
-
-  if(!classDoc.exists) return;
-
-  await ref.set({
-    familyId: user.uid,
-    studentId: student.id,
-    studentName: student.data().name,
-    classId,
-    className: classDoc.data().name,
-    status: "waitlisted",
-    createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    html += `
+      <div class="item">
+        <h3>${escapeHTML(r.className)}</h3>
+        <p>Student: ${escapeHTML(r.studentName)}</p>
+        <p>Status: <strong>${escapeHTML(r.status)}</strong></p>
+      </div>
+    `;
   });
 
-  alert("You have been added to the waitlist.");
+  html += `</div>`;
+  content.innerHTML = html;
 }
 
-// ANNOUNCEMENTS
+// -------------------------------------
+// FAMILY ADMINISTRATION
+// -------------------------------------
 
-async function loadAnnouncements() {
+async function familiesPage(content) {
+  const families = await db.collection("families").get();
 
-  const result = await db.collection("announcements")
-    .orderBy("createdAt","desc")
-    .get();
+  let html = `
+    <div class="card">
+      <h2>Family Accounts</h2>
+  `;
 
-  announcementList.innerHTML = "";
-  homeAnnouncements.innerHTML = "";
+  families.forEach(doc => {
+    const f = doc.data();
 
-  result.forEach(doc => {
+    html += `
+      <div class="item">
+        <h3>${escapeHTML(f.parentName || "New Family")}</h3>
+        <p>${escapeHTML(f.email)}</p>
+        <p>${escapeHTML(f.phone || "")}</p>
+        <p>Approval: ${f.approved ? "Approved" : "Pending"}</p>
 
-    const a = doc.data();
-
-    const html = `
-      <div class="class-card">
-        <h3>${escapeHTML(a.title || "Announcement")}</h3>
-        <p>${escapeHTML(a.message || "")}</p>
-      </div>`;
-
-    announcementList.innerHTML += html;
-    homeAnnouncements.innerHTML += html;
+        ${!f.approved ? `
+          <button onclick="approveFamily('${doc.id}')">Approve Family</button>
+        ` : ""}
+      </div>
+    `;
   });
 
+  html += `</div>`;
+  content.innerHTML = html;
+}
+
+async function approveFamily(id) {
+  await db.collection("families").doc(id).update({
+    approved: true
+  });
+
+  showPage("families");
+}
+
+// -------------------------------------
+// TEACHERS
+// -------------------------------------
+
+async function teachersPage(content) {
+  const teachers = await db.collection("teachers").get();
+
+  let html = `
+    <div class="card">
+      <h2>Teachers</h2>
+      <p>Teacher accounts must first be created in Firebase Authentication.</p>
+  `;
+
+  teachers.forEach(doc => {
+    const t = doc.data();
+
+    html += `
+      <div class="item">
+        <h3>${escapeHTML(t.name || "Teacher")}</h3>
+        <p>${escapeHTML(t.email || "")}</p>
+        <p>${t.active ? "Active" : "Inactive"}</p>
+      </div>
+    `;
+  });
+
+  html += `</div>`;
+  content.innerHTML = html;
+}
+
+// -------------------------------------
+// TEACHER CLASS LIST
+// -------------------------------------
+
+async function teacherClassesPage(content) {
+  const classes = await db.collection("classes")
+    .where("teacherUid", "==", currentUser.uid).get();
+
+  let html = `<div class="card"><h2>My Classes</h2>`;
+
+  classes.forEach(doc => {
+    const c = doc.data();
+
+    html += `
+      <div class="item">
+        <h3>${escapeHTML(c.name)}</h3>
+        <p>${escapeHTML(c.description || "")}</p>
+        <p>Enrollment: ${escapeHTML(c.enrolledCount || 0)} / ${escapeHTML(c.capacity)}</p>
+      </div>
+    `;
+  });
+
+  html += `</div>`;
+  content.innerHTML = html;
+}
+
+// -------------------------------------
+// ATTENDANCE
+// -------------------------------------
+
+async function attendancePage(content) {
+  let classes;
+
+  if (currentRole === "teacher") {
+    classes = await db.collection("classes")
+      .where("teacherUid", "==", currentUser.uid).get();
+  } else {
+    classes = await db.collection("classes").get();
+  }
+
+  let html = `
+    <div class="card">
+      <h2>Attendance</h2>
+      <p>Select a class to view its registered students.</p>
+  `;
+
+  classes.forEach(doc => {
+    const c = doc.data();
+
+    html += `
+      <div class="item">
+        <h3>${escapeHTML(c.name)}</h3>
+        <button onclick="openAttendance('${doc.id}')">
+          View Class Attendance
+        </button>
+      </div>
+    `;
+  });
+
+  html += `</div>`;
+  content.innerHTML = html;
+}
+
+async function openAttendance(classId) {
+  const registrations = await db.collection("registrations")
+    .where("classId", "==", classId)
+    .where("status", "==", "registered").get();
+
+  let html = `
+    <div class="card">
+      <h2>Class Attendance</h2>
+      <label>Meeting Date</label>
+      <input type="date" id="attendanceDate">
+  `;
+
+  registrations.forEach(doc => {
+    const r = doc.data();
+
+    html += `
+      <div class="item">
+        <strong>${escapeHTML(r.studentName)}</strong>
+
+        <select id="attendance-${doc.id}">
+          <option value="present">Present</option>
+          <option value="absent">Absent</option>
+          <option value="excused">Excused</option>
+        </select>
+      </div>
+    `;
+  });
+
+  html += `
+      <button onclick="saveAttendance('${classId}')">Save Attendance</button>
+    </div>
+  `;
+
+  document.getElementById("dashboardContent").innerHTML = html;
+}
+
+async function saveAttendance(classId) {
+  const date = document.getElementById("attendanceDate").value;
+
+  if (!date) {
+    alert("Please select a meeting date.");
+    return;
+  }
+
+  const registrations = await db.collection("registrations")
+    .where("classId", "==", classId)
+    .where("status", "==", "registered").get();
+
+  const batch = db.batch();
+
+  registrations.forEach(doc => {
+    const status = document.getElementById("attendance-" + doc.id).value;
+
+    const attendanceRef = db.collection("attendance").doc(
+      classId + "_" + date + "_" + doc.id
+    );
+
+    batch.set(attendanceRef, {
+      classId,
+      registrationId: doc.id,
+      studentId: doc.data().studentId,
+      studentName: doc.data().studentName,
+      date,
+      status,
+      recordedBy: currentUser.uid,
+      recordedAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+  });
+
+  await batch.commit();
+
+  alert("Attendance saved.");
+  showPage("attendance");
+}
+
+// -------------------------------------
+// ANNOUNCEMENTS
+// -------------------------------------
+
+async function announcementsPage(content) {
+  const announcements = await db.collection("announcements")
+    .orderBy("createdAt", "desc").get();
+
+  let html = `<div class="card"><h2>Announcements</h2>`;
+
+  if (currentRole === "admin") {
+    html += `
+      <label>Announcement Title</label>
+      <input id="announcementTitle">
+
+      <label>Message</label>
+      <textarea id="announcementBody"></textarea>
+
+      <button onclick="postAnnouncement()">Publish Announcement</button>
+      <hr>
+    `;
+  }
+
+  announcements.forEach(doc => {
+    const a = doc.data();
+
+    html += `
+      <div class="item">
+        <h3>${escapeHTML(a.title)}</h3>
+        <p>${escapeHTML(a.body)}</p>
+      </div>
+    `;
+  });
+
+  html += `</div>`;
+  content.innerHTML = html;
 }
 
 async function postAnnouncement() {
+  const title = document.getElementById("announcementTitle").value.trim();
+  const body = document.getElementById("announcementBody").value.trim();
 
-  if(!isAdmin) return;
-
-  const message = announcementText.value.trim();
-
-  if(!message) return;
+  if (!title || !body) {
+    alert("Please enter a title and message.");
+    return;
+  }
 
   await db.collection("announcements").add({
-    title: "Anchor + Aspen Announcement",
-    message,
-    createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    title,
+    body,
+    createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+    createdBy: currentUser.uid
   });
 
-  announcementText.value = "";
-
-  await loadAnnouncements();
-
-  alert("Announcement published!");
-}
-
-// ADMIN DASHBOARD
-
-async function loadAdmin() {
-
-  if(!isAdmin) return;
-
-  await loadClasses();
-
-  const families = await db.collection("families").get();
-
-  adminFamilies.innerHTML = "";
-
-  families.forEach(doc => {
-
-    const f = doc.data();
-
-    adminFamilies.innerHTML += `
-      <div class="class-card">
-        <strong>${escapeHTML(f.parentName || "Family")}</strong>
-        <p>${escapeHTML(f.email || "")}</p>
-        <p>${escapeHTML(f.phone || "")}</p>
-        <p>Status: ${escapeHTML(f.status || "new")}</p>
-        <button onclick="changeFamilyStatus('${doc.id}','returning')">
-          Mark Returning
-        </button>
-        <button class="secondary"
-          onclick="changeFamilyStatus('${doc.id}','new')">
-          Mark New
-        </button>
-      </div>`;
-  });
-
-  const registrations = await db.collection("registrations").get();
-
-  adminRegistrations.innerHTML = "";
-
-  registrations.forEach(doc => {
-
-    const r = doc.data();
-
-    adminRegistrations.innerHTML += `
-      <div class="class-card">
-        <strong>${escapeHTML(r.studentName || "")}</strong>
-        <p>${escapeHTML(r.className || "")}</p>
-        <p>Status: ${escapeHTML(r.status || "")}</p>
-      </div>`;
-  });
-
-}
-
-async function changeFamilyStatus(id,status) {
-
-  if(!isAdmin) return;
-
-  await db.collection("families").doc(id).update({
-    status
-  });
-
-  await loadAdmin();
-
-}
-
-function escapeHTML(value) {
-  return String(value ?? "").replace(/[&<>"']/g, char => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;"
-  })[char]);
+  showPage("announcements");
 }
 
 </script>
-
 </body>
 </html>
