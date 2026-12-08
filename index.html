@@ -914,8 +914,25 @@ async function registrationsPage(content) {
  // -------------------------------------
 
 async function familiesPage(content) {
-  const families = await db.collection("families").get();
-  const students = await db.collection("students").get();
+
+let families;
+let students;
+
+try {
+  families = await db.collection("families").get();
+} catch (error) {
+  console.error("Families read failed:", error);
+  content.innerHTML = "<h2>Families permission error</h2><p>Could not read the families collection.</p>";
+  return;
+}
+
+try {
+  students = await db.collection("students").get();
+} catch (error) {
+  console.error("Students read failed:", error);
+  content.innerHTML = "<h2>Students permission error</h2><p>Could not read the students collection.</p>";
+  return;
+}
 
   const studentsByFamily = {};
 
