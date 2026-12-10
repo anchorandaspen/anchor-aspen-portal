@@ -150,188 +150,611 @@ function showDashboard(){
   showPage("home");
 }
 
-    // No active portal role. Preserve the existing ability to set up
-    // a family profile when the Firebase login remains active.
-    document.getElementById("appScreen").classList.add("hidden");
-    document.getElementById("loginScreen").classList.remove("hidden");
+   // No active portal role. Preserve the ability to set up a family profile.
+document.getElementById("appScreen").classList.add("hidden");
+document.getElementById("loginScreen").classList.remove("hidden");
 
-    document.getElementById("email").value=currentUser.email||"";
-    document.getElementById("email").readOnly=true;
+document.getElementById("email").value=currentUser.email||"";
+document.getElementById("email").readOnly=true;
 
-    document.getElementById("password").value="";
-    document.getElementById("password").disabled=true;
-    document.getElementById("password").previousElementSibling.textContent=
-      "You are already signed in";
-    document.getElementById("password").classList.add("hidden");
+document.getElementById("password").value="";
+document.getElementById("password").disabled=true;
+document.getElementById("password").previousElementSibling.textContent=
+  "You are already signed in";
+document.getElementById("password").classList.add("hidden");
 
-    document.querySelector('#loginScreen button[onclick="login()"]')
-      ?.classList.add("hidden");
+document.querySelector('#loginScreen button[onclick="login()"]')
+  ?.classList.add("hidden");
 
-    document.querySelector('#loginScreen button[onclick="sendPasswordReset()"]')
-      ?.classList.add("hidden");
+document.querySelector('#loginScreen button[onclick="sendPasswordReset()"]')
+  ?.classList.add("hidden");
 
-    document.querySelector('#loginScreen button[onclick="openSignupForm()"]')
-      ?.classList.add("hidden");
+document.querySelector('#loginScreen button[onclick="openSignupForm()"]')
+  ?.classList.add("hidden");
 
-    document.getElementById("signupForm").classList.remove("hidden");
+document.getElementById("signupForm").classList.remove("hidden");
 
-    document.getElementById("signupForm").querySelector("h2").textContent=
-      "Set Up Your Family Profile";
+document.getElementById("signupForm").querySelector("h2").textContent=
+  "Set Up Your Family Profile";
 
-    document.getElementById("signupForm").querySelector(".small").textContent=
-      "Your login is active, but no active family profile is attached to it. Complete this form to request a family profile.";
+document.getElementById("signupForm").querySelector(".small").textContent=
+  "Your login is active, but no family profile is attached to it. Complete this form to request a family profile.";
 
-    document.querySelector('#signupForm button[onclick="submitFamilyAccount()"]')
-      ?.replaceChildren(
-        document.createTextNode("Submit New Family Profile")
-      );
+const createButton=document.querySelector(
+  '#signupForm button[onclick="submitFamilyAccount()"]'
+);
 
-    if(!document.getElementById("signupChildren").children.length){
-      addSignupChild();
+if(createButton){
+  createButton.textContent="Submit New Family Profile";
+}
+
+if(!document.getElementById("signupChildren").children.length){
+  addSignupChild();
+}
+
+}catch(e){
+  console.error("Unable to load account:",e);
+
+  setContent(`
+    <div class="notice error">
+      Unable to load your account. ${escapeHTML(e.message)}
+    </div>
+  `);
+}
+}
+
+async function showPage(page){
+  currentPage=page;
+
+  const content=document.getElementById("dashboardContent");
+  content.innerHTML=`<div class="card">Loading...</div>`;
+
+  try{
+    const pages={
+      home:homePage,
+      profile:profilePage,
+      students:studentsPage,
+      classes:classesPage,
+      registrations:registrationsPage,
+      announcements:announcementsPage,
+      families:familiesPage,
+      teachers:teachersPage,
+      myclasses:teacherClassesPage,
+      attendance:attendancePage,
+      settings:registrationSettingsPage,
+      schedule:schedulePage,
+      conduct:conductPage,
+      policies:policiesPage,
+      teachercontract:teacherContractPage
+    };
+
+    if(!pages[page]){
+      throw new Error("Page not found.");
     }
 
+    if(page==="profile"||page==="students"){
+      if(!hasRole("family"))throw new Error("Family access required.");
+    }
+
+    if(page==="families"||page==="teachers"||page==="settings"){
+      if(!hasRole("admin"))throw new Error("Administrator access required.");
+    }
+
+    if(page==="myclasses"||page==="attendance"){
+      if(!hasRole("teacher")&&!hasRole("admin")){
+        throw new Error("Teacher access required.");
+      }
+    }
+
+    await pages[page](content);
+
   }catch(e){
-    setContent(`
+    content.innerHTML=`
       <div class="notice error">
-        Unable to load your account. ${escapeHTML(e.message)}
+        ${escapeHTML(e.message||"Unable to load this page.")}
+      </div>
+    `;
+  }
+}
+
+async function homePage(content){
+  const sections=[];
+
+  if(hasRole("family")){
+    const kids=(currentFamily?.children||[]).length;
+    const regs=await db.collection("registrations")
+      .where("familyId","==",currentUser.uid).get();
+
+    sections.push(`
+      <div class="grid">
+        <div class="stat"><strong>${kids}</strong>Students</div>
+        <div class="stat"><strong>${regs.size}</strong>Registrations</div>
+      </div>
+      <div class="card">
+        <h2>Welcome, ${escapeHTML(currentFamily?.parentFirstName||"Anchor + Aspen Family")}</h2>
+        <p>Use the portal to manage your family information and class registrations.</p>
+        <div class="notice">
+          Day-to-day communication will continue through our family communication platform.
+        </div>
       </div>
     `);
   }
-}
-function showDashboard(){
-  const nav=document.getElementById("navigation");
-  if(currentRole==="family"){
-    document.getElementById("dashboardTitle").textContent="Family Dashboard";
-    nav.innerHTML=`<button onclick="showPage('home')">Home</button><button onclick="showPage('profile')">Family Profile</button><button onclick="showPage('students')">My Students</button><button onclick="showPage('classes')">Classes</button><button onclick="showPage('registrations')">My Registrations</button><button onclick="showPage('announcements')">Announcements</button>`;
-  }else if(currentRole==="teacher"){
-    document.getElementById("dashboardTitle").textContent="Teacher Dashboard";
-    nav.innerHTML=`<button onclick="showPage('home')">Home</button><button onclick="showPage('myclasses')">My Classes</button><button onclick="showPage('attendance')">Attendance</button><button onclick="showPage('announcements')">Announcements</button>`;
-  }else{
-    document.getElementById("dashboardTitle").textContent="Administrator Dashboard";
-    nav.innerHTML=`<button onclick="showPage('home')">Overview</button><button onclick="showPage('families')">Families</button><button onclick="showPage('classes')">Classes</button><button onclick="showPage('registrations')">Registrations</button><button onclick="showPage('teachers')">Teachers</button><button onclick="showPage('attendance')">Attendance</button><button onclick="showPage('announcements')">Announcements</button><button onclick="showPage('settings')">Registration Settings</button>`;
+
+  if(hasRole("teacher")){
+    sections.push(`
+      <div class="card">
+        <h2>Welcome, Teacher!</h2>
+        <p>View your assigned classes, review class registrations, and record attendance.</p>
+        <button onclick="showPage('myclasses')">View My Classes</button>
+      </div>
+    `);
   }
-  showPage("home");
-}
-async function showPage(page){
-  currentPage=page;const content=document.getElementById("dashboardContent");content.innerHTML=`<div class="card">Loading...</div>`;
-  try{
-    const pages={home:homePage,profile:profilePage,students:studentsPage,classes:classesPage,registrations:registrationsPage,
-      announcements:announcementsPage,families:familiesPage,teachers:teachersPage,myclasses:teacherClassesPage,
-      attendance:attendancePage,settings:registrationSettingsPage};
-    if(!pages[page])throw new Error("Page not found.");
-    await pages[page](content);
-  }catch(e){content.innerHTML=`<div class="notice error">${escapeHTML(e.message)}</div>`;}
-}
-async function homePage(content){
-  if(currentRole==="family"){
-    const kids=(currentFamily.children||[]).length,regs=await db.collection("registrations").where("familyId","==",currentUser.uid).get();
-    content.innerHTML=`<div class="grid"><div class="stat"><strong>${kids}</strong>Students</div><div class="stat"><strong>${regs.size}</strong>Registrations</div></div><div class="card"><h2>Welcome, ${escapeHTML(currentFamily.parentFirstName||"Anchor + Aspen Family")}</h2><p>Use the portal to manage your family information and class registrations.</p><div class="notice">Day-to-day communication will continue through our family communication platform.</div></div>`;
-  }else if(currentRole==="teacher"){
-    content.innerHTML=`<div class="card"><h2>Welcome, Teacher!</h2><p>View your assigned classes and record attendance.</p></div>`;
-  }else{
-    const [families,classes,regs]=await Promise.all([db.collection("families").get(),db.collection("classes").get(),db.collection("registrations").get()]);
-    content.innerHTML=`<div class="grid"><div class="stat"><strong>${families.size}</strong>Family Accounts</div><div class="stat"><strong>${classes.size}</strong>Classes</div><div class="stat"><strong>${regs.size}</strong>Registrations</div></div><div class="card"><h2>Administrator Overview</h2><p>Manage families, teachers, classes, registration, and attendance.</p></div>`;
+
+  if(hasRole("admin")){
+    const [families,classes,regs]=await Promise.all([
+      db.collection("families").get(),
+      db.collection("classes").get(),
+      db.collection("registrations").get()
+    ]);
+
+    sections.push(`
+      <div class="grid">
+        <div class="stat"><strong>${families.size}</strong>Family Accounts</div>
+        <div class="stat"><strong>${classes.size}</strong>Classes</div>
+        <div class="stat"><strong>${regs.size}</strong>Registrations</div>
+      </div>
+      <div class="card">
+        <h2>Administrator Overview</h2>
+        <p>Manage families, teachers, classes, registration, and attendance.</p>
+      </div>
+    `);
   }
+
+  content.innerHTML=sections.join("");
 }
+
 async function profilePage(content){
-  const f=(await db.collection("families").doc(currentUser.uid).get()).data()||{};
-  content.innerHTML=`<div class="card"><h2>Family Profile</h2><label>Parent First Name</label><input id="parentFirstName" value="${escapeHTML(f.parentFirstName||"")}"><label>Parent Last Name</label><input id="parentLastName" value="${escapeHTML(f.parentLastName||"")}"><label>Email</label><input value="${escapeHTML(currentUser.email)}" disabled><label>Phone</label><input id="phone" value="${escapeHTML(f.phone||"")}"><button onclick="saveProfile()">Save Profile</button><div id="profileMessage"></div></div>`;
+  if(!hasRole("family"))throw new Error("Family access required.");
+
+  const f=(await db.collection("families")
+    .doc(currentUser.uid).get()).data()||{};
+
+  content.innerHTML=`
+    <div class="card">
+      <h2>Family Profile</h2>
+      <label>Parent First Name</label>
+      <input id="parentFirstName" value="${escapeHTML(f.parentFirstName||"")}">
+      <label>Parent Last Name</label>
+      <input id="parentLastName" value="${escapeHTML(f.parentLastName||"")}">
+      <label>Email</label>
+      <input value="${escapeHTML(currentUser.email||"")}" disabled>
+      <label>Phone</label>
+      <input id="phone" value="${escapeHTML(f.phone||"")}">
+      <button onclick="saveProfile()">Save Profile</button>
+      <div id="profileMessage"></div>
+    </div>
+  `;
 }
+
 async function saveProfile(){
-  await db.collection("families").doc(currentUser.uid).update({parentFirstName:document.getElementById("parentFirstName").value.trim(),parentLastName:document.getElementById("parentLastName").value.trim(),phone:document.getElementById("phone").value.trim()});
-  currentFamily=(await db.collection("families").doc(currentUser.uid).get()).data();showMessage("profileMessage","Your profile has been saved.","success");
-}
-async function studentsPage(content){
-  const f=(await db.collection("families").doc(currentUser.uid).get()).data()||{},kids=f.children||[];
-  let html=`<div class="card"><h2>My Students</h2><p>Children listed here are attached to your family account.</p><label>First Name</label><input id="kidFirst" placeholder="First name"><label>Last Name</label><input id="kidLast" placeholder="Last name"><label>Age</label><input id="kidAge" type="number" min="1" max="25"><button onclick="addMyChild()">Add Student</button></div><div class="card"><h2>Student List</h2>`;
-  kids.forEach((c,i)=>html+=`<div class="item"><h3>${escapeHTML(childLabel(c))}</h3><p>Age: ${escapeHTML(c.age)}</p><button class="light" onclick="editMyChild(${i})">Edit</button></div>`);
-  content.innerHTML=html+`</div>`;
-}
-async function addMyChild(){
-  const firstName=document.getElementById("kidFirst").value.trim(),lastName=document.getElementById("kidLast").value.trim(),age=Number(document.getElementById("kidAge").value);
-  if(!firstName||!lastName||!Number.isInteger(age)||age<1||age>25){portalNotice("Enter a first name, last name, and valid age.");return;}
-  const ref=db.collection("families").doc(currentUser.uid),snap=await ref.get(),kids=snap.data().children||[];
-  kids.push({childId:`c_${Date.now()}`,firstName,lastName,age});await ref.update({children:kids});currentFamily=snap.data();showPage("students");
-}
-async function editMyChild(i){
-  const ref=db.collection("families").doc(currentUser.uid),snap=await ref.get(),kids=snap.data().children||[],c=kids[i];if(!c)return;
-  const firstName=portalPromptDisabled("First name:",c.firstName||"");if(firstName===null)return;
-  const lastName=portalPromptDisabled("Last name:",c.lastName||"");if(lastName===null)return;
-  const age=Number(portalPromptDisabled("Age:",c.age||""));if(!firstName.trim()||!lastName.trim()||!Number.isInteger(age)||age<1||age>25){portalNotice("Enter a valid name and age.");return;}
-  kids[i]={...c,firstName:firstName.trim(),lastName:lastName.trim(),age};await ref.update({children:kids});showPage("students");
-}
-async function classesPage(content){
-  const query=currentRole==="teacher"?db.collection("classes").where("teacherUid","==",currentUser.uid):db.collection("classes");
-  const snap=await query.get(),teachers=currentRole==="admin"?await db.collection("teachers").get():null;
-  const teacherOptions=teachers?teachers.docs.filter(d=>d.data().active===true).map(d=>`<option value="${d.id}">${escapeHTML(d.data().name||d.data().email||d.id)}</option>`).join(""):"";
-  let html=`<div class="card"><h2>${currentRole==="admin"?"Manage Classes": "Available Classes"}</h2>`;
-  if(currentRole==="admin")html+=`<h3>Add a Class</h3><label>Class Name</label><input id="newClassName"><label>Description</label><textarea id="newClassDescription"></textarea><div class="row"><div><label>Minimum Age</label><input id="newClassMin" type="number" min="1"></div><div><label>Maximum Age</label><input id="newClassMax" type="number" min="1"></div><div><label>Capacity</label><input id="newClassCapacity" type="number" min="1"></div></div><label>Assigned Teacher</label><select id="newClassTeacher"><option value="">Unassigned</option>${teacherOptions}</select><button onclick="addClass()">Create Class</button><hr>`;
-  snap.forEach(doc=>{
-    const c=doc.data();
-    html+=`<div class="item"><h3>${escapeHTML(c.name)}</h3><p>${escapeHTML(c.description||"")}</p><p class="small">Ages ${escapeHTML(c.minAge)}–${escapeHTML(c.maxAge)} · Capacity ${escapeHTML(c.capacity)} · Enrolled ${escapeHTML(c.enrolledCount||0)} · ${c.active===false?"Inactive":"Active"}</p>`;
-    if(currentRole==="family"&&c.active!==false)html+=`<button onclick="registerForClass('${doc.id}')">Register a Student</button>`;
-    if(currentRole==="admin")html+=`<button class="light" onclick="editClass('${doc.id}')">Edit Class</button><button class="danger" onclick="toggleClass('${doc.id}',${c.active!==false})">${c.active===false?"Activate":"Deactivate"}</button>`;
-    html+=`</div>`;
+  if(!hasRole("family"))return;
+
+  await db.collection("families").doc(currentUser.uid).update({
+    parentFirstName:document.getElementById("parentFirstName").value.trim(),
+    parentLastName:document.getElementById("parentLastName").value.trim(),
+    phone:document.getElementById("phone").value.trim()
   });
-  content.innerHTML=html+`</div>`;
+
+  currentFamily=(await db.collection("families")
+    .doc(currentUser.uid).get()).data();
+
+  showMessage("profileMessage","Your profile has been saved.","success");
 }
+
+async function studentsPage(content){
+  if(!hasRole("family"))throw new Error("Family access required.");
+
+  const f=(await db.collection("families")
+    .doc(currentUser.uid).get()).data()||{};
+
+  const kids=f.children||[];
+
+  let html=`
+    <div class="card">
+      <h2>My Students</h2>
+      <p>Children listed here are attached to your family account.</p>
+      <label>First Name</label>
+      <input id="kidFirst" placeholder="First name">
+      <label>Last Name</label>
+      <input id="kidLast" placeholder="Last name">
+      <label>Age</label>
+      <input id="kidAge" type="number" min="1" max="25">
+      <button onclick="addMyChild()">Add Student</button>
+    </div>
+    <div class="card">
+      <h2>Student List</h2>
+  `;
+
+  kids.forEach((c,i)=>{
+    html+=`
+      <div class="item">
+        <h3>${escapeHTML(childLabel(c))}</h3>
+        <p>Age: ${escapeHTML(c.age)}</p>
+        <button class="light" onclick="editMyChild(${i})">Edit</button>
+      </div>
+    `;
+  });
+
+  content.innerHTML=html+"</div>";
+}
+
+async function addMyChild(){
+  if(!hasRole("family"))return;
+
+  const firstName=document.getElementById("kidFirst").value.trim();
+  const lastName=document.getElementById("kidLast").value.trim();
+  const age=Number(document.getElementById("kidAge").value);
+
+  if(!firstName||!lastName||!Number.isInteger(age)||age<1||age>25){
+    portalNotice("Enter a first name, last name, and valid age.");
+    return;
+  }
+
+  const ref=db.collection("families").doc(currentUser.uid);
+  const snap=await ref.get();
+
+  if(!snap.exists)throw new Error("Family profile not found.");
+
+  const kids=snap.data().children||[];
+
+  kids.push({
+    childId:`c_${Date.now()}`,
+    firstName,
+    lastName,
+    age
+  });
+
+  await ref.update({children:kids});
+
+  currentFamily={...snap.data(),children:kids};
+  showPage("students");
+}
+
+async function editMyChild(i){
+  portalNotice("Student editing is temporarily unavailable here. Please use the family student editor.");
+}
+
+async function classesPage(content){
+  const isAdmin=hasRole("admin");
+  const isTeacher=hasRole("teacher");
+  const isFamily=hasRole("family");
+
+  let classDocs=[];
+
+  if(isAdmin||isFamily){
+    const snap=await db.collection("classes").get();
+    classDocs=snap.docs;
+  }else if(isTeacher){
+    const snap=await db.collection("classes")
+      .where("teacherUid","==",currentUser.uid).get();
+    classDocs=snap.docs;
+  }
+
+  const teacherSnap=isAdmin
+    ?await db.collection("teachers").get()
+    :null;
+
+  const teacherOptions=teacherSnap
+    ?teacherSnap.docs
+      .filter(d=>d.data().active===true)
+      .map(d=>`
+        <option value="${escapeHTML(d.id)}">
+          ${escapeHTML(d.data().name||d.data().email||d.id)}
+        </option>
+      `).join("")
+    :"";
+
+  let html=`
+    <div class="card">
+      <h2>${isAdmin?"Manage Classes":isTeacher&&!isFamily?"My Classes":"Available Classes"}</h2>
+  `;
+
+  if(isAdmin){
+    html+=`
+      <h3>Add a Class</h3>
+      <label>Class Name</label>
+      <input id="newClassName">
+      <label>Description</label>
+      <textarea id="newClassDescription"></textarea>
+      <div class="row">
+        <div>
+          <label>Minimum Age</label>
+          <input id="newClassMin" type="number" min="1">
+        </div>
+        <div>
+          <label>Maximum Age</label>
+          <input id="newClassMax" type="number" min="1">
+        </div>
+        <div>
+          <label>Capacity</label>
+          <input id="newClassCapacity" type="number" min="1">
+        </div>
+      </div>
+      <label>Assigned Teacher</label>
+      <select id="newClassTeacher">
+        <option value="">Unassigned</option>
+        ${teacherOptions}
+      </select>
+      <button onclick="addClass()">Create Class</button>
+      <hr>
+    `;
+  }
+
+  classDocs.forEach(doc=>{
+    const c=doc.data();
+
+    if(!isAdmin&&!isTeacher&&c.active===false)return;
+
+    html+=`
+      <div class="item">
+        <h3>${escapeHTML(c.name||"Untitled Class")}</h3>
+        <p>${escapeHTML(c.description||"")}</p>
+        <p class="small">
+          Ages ${escapeHTML(c.minAge??"Not set")}–${escapeHTML(c.maxAge??"Not set")}
+          · Capacity ${escapeHTML(c.capacity??"Not set")}
+          · Enrolled ${escapeHTML(c.enrolledCount||0)}
+          · ${c.active===false?"Inactive":"Active"}
+        </p>
+    `;
+
+    if(isFamily&&c.active!==false){
+      html+=`
+        <button onclick="registerForClass('${doc.id}')">
+          Register a Student
+        </button>
+      `;
+    }
+
+    if(isAdmin){
+      html+=`
+        <button class="light" onclick="editClass('${doc.id}')">Edit Class</button>
+        <button class="danger" onclick="toggleClass('${doc.id}',${c.active!==false})">
+          ${c.active===false?"Activate":"Deactivate"}
+        </button>
+      `;
+    }
+
+    html+="</div>";
+  });
+
+  content.innerHTML=html+"</div>";
+}
+
 async function addClass(){
-  const name=document.getElementById("newClassName").value.trim(),description=document.getElementById("newClassDescription").value.trim(),minAge=Number(document.getElementById("newClassMin").value),maxAge=Number(document.getElementById("newClassMax").value),capacity=Number(document.getElementById("newClassCapacity").value),teacherUid=document.getElementById("newClassTeacher").value||null;
-  if(!name||!Number.isInteger(minAge)||minAge<1||!Number.isInteger(maxAge)||maxAge<minAge||!Number.isInteger(capacity)||capacity<1){portalNotice("Complete the class information correctly.");return;}
-  await db.collection("classes").add({name,description,minAge,maxAge,capacity,enrolledCount:0,active:true,teacherUid,createdAt:SERVER_TIME()});showPage("classes");
+  if(!hasRole("admin"))return;
+
+  const name=document.getElementById("newClassName").value.trim();
+  const description=document.getElementById("newClassDescription").value.trim();
+  const minAge=Number(document.getElementById("newClassMin").value);
+  const maxAge=Number(document.getElementById("newClassMax").value);
+  const capacity=Number(document.getElementById("newClassCapacity").value);
+  const teacherUid=document.getElementById("newClassTeacher").value||null;
+
+  if(!name||!Number.isInteger(minAge)||minAge<1||
+     !Number.isInteger(maxAge)||maxAge<minAge||
+     !Number.isInteger(capacity)||capacity<1){
+    portalNotice("Complete the class information correctly.");
+    return;
+  }
+
+  await db.collection("classes").add({
+    name,
+    description,
+    minAge,
+    maxAge,
+    capacity,
+    enrolledCount:0,
+    active:true,
+    teacherUid,
+    questions:[],
+    createdAt:SERVER_TIME()
+  });
+
+  showPage("classes");
 }
+
 async function editClass(id){
-  const ref=db.collection("classes").doc(id),s=await ref.get(),c=s.data();if(!c)return;
-  const name=portalPromptDisabled("Class name:",c.name||"");if(name===null)return;
-  const description=portalPromptDisabled("Description:",c.description||"");if(description===null)return;
-  const capacity=Number(portalPromptDisabled("Capacity:",c.capacity));if(!Number.isInteger(capacity)||capacity<(c.enrolledCount||0)){portalNotice("Capacity must be a whole number at least as large as current enrollment.");return;}
-  const teachers=await db.collection("teachers").get(),list=teachers.docs.filter(d=>d.data().active===true),options=list.map(d=>`${d.id}: ${d.data().name||d.data().email||"Teacher"}`).join("\n");
-  const teacherUid=portalPromptDisabled("Enter the teacher UID to assign, or leave blank for unassigned:\n"+options,c.teacherUid||"");if(teacherUid===null)return;
-  await ref.update({name:name.trim(),description,capacity,teacherUid:teacherUid.trim()||null});showPage("classes");
+  if(!hasRole("admin"))return;
+
+  portalNotice("Use the administrator class editor for this class.");
 }
-async function toggleClass(id,isActive){if(!portalConfirm(isActive?"Deactivate this class?":"Activate this class?"))return;await db.collection("classes").doc(id).update({active:!isActive});showPage("classes");}
+
+async function toggleClass(id,isActive){
+  if(!hasRole("admin"))return;
+
+  if(!portalConfirm(isActive?"Deactivate this class?":"Activate this class?"))return;
+
+  await db.collection("classes").doc(id).update({
+    active:!isActive,
+    updatedAt:SERVER_TIME()
+  });
+
+  showPage("classes");
+}
 
 async function registrationWindowStatus(family){
-  const s=await db.collection("settings").doc("registration").get();if(!s.exists)return {allowed:false,message:"Registration has not been opened by an administrator."};
-  const x=s.data(),now=Date.now(),priority=x.priorityOpenAt?.toDate?.().getTime(),general=x.generalOpenAt?.toDate?.().getTime(),close=x.closeAt?.toDate?.().getTime();
-  if(x.enabled!==true)return {allowed:false,message:"Registration is currently closed."};
-  if(close&&now>close)return {allowed:false,message:"The registration deadline has passed."};
+  const s=await db.collection("settings").doc("registration").get();
+
+  if(!s.exists){
+    return {
+      allowed:false,
+      message:"Registration has not been opened by an administrator."
+    };
+  }
+
+  const x=s.data();
+  const now=Date.now();
+  const priority=x.priorityOpenAt?.toDate?.().getTime();
+  const general=x.generalOpenAt?.toDate?.().getTime();
+  const close=x.closeAt?.toDate?.().getTime();
+
+  if(x.enabled!==true){
+    return {allowed:false,message:"Registration is currently closed."};
+  }
+
+  if(close&&now>close){
+    return {allowed:false,message:"The registration deadline has passed."};
+  }
+
   const returning=family.returningFamily===true;
-  if(returning&&priority&&now>=priority)return {allowed:true,message:"Returning-family registration is open."};
-  if(general&&now>=general)return {allowed:true,message:"General registration is open."};
-  return {allowed:false,message:returning?"Returning-family registration has not opened yet.":"General registration has not opened yet."};
+
+  if(returning&&priority&&now>=priority){
+    return {allowed:true,message:"Returning-family registration is open."};
+  }
+
+  if(general&&now>=general){
+    return {allowed:true,message:"General registration is open."};
+  }
+
+  return {
+    allowed:false,
+    message:returning
+      ?"Returning-family registration has not opened yet."
+      :"General registration has not opened yet."
+  };
 }
+
 async function registerForClass(classId){
+  if(!hasRole("family"))return;
+
   try{
-    const familyRef=db.collection("families").doc(currentUser.uid),classRef=db.collection("classes").doc(classId);
-    const familySnap=await familyRef.get();if(!familySnap.exists)throw new Error("Family account not found.");
-    const family=familySnap.data();if(!isApproved(family))throw new Error("Your family account is not approved.");
-    const children=family.children||[];if(!children.length)throw new Error("Please add your children to your family account first.");
-    const list=children.map((c,i)=>`${i+1}. ${childLabel(c)} — Age ${c.age}`).join("\n");
-    const choice=portalPromptDisabled("Which student would you like to register?\n\n"+list+"\n\nEnter the student's number:");
-    if(choice===null)return;const i=Number(choice)-1;if(!Number.isInteger(i)||i<0||i>=children.length)throw new Error("Choose a valid student number.");
-    const student=children[i],sid=childId(student,i),studentId=`${currentUser.uid}_${sid}`,registrationId=`${currentUser.uid}__${sid}__${classId}`;
-    const regRef=db.collection("registrations").doc(registrationId),settingsRef=db.collection("settings").doc("registration");
+    const familyRef=db.collection("families").doc(currentUser.uid);
+    const classRef=db.collection("classes").doc(classId);
+
+    const familySnap=await familyRef.get();
+
+    if(!familySnap.exists)throw new Error("Family account not found.");
+
+    const family=familySnap.data();
+
+    if(!isFamilyEnabled(family)||!isApproved(family)){
+      throw new Error("Your family account is not approved for registration.");
+    }
+
+    const children=family.children||[];
+
+    if(!children.length){
+      throw new Error("Please add your children to your family account first.");
+    }
+
+    const list=children.map((c,i)=>
+      `${i+1}. ${childLabel(c)} — Age ${c.age}`
+    ).join("\n");
+
+    const choice=portalPromptDisabled(
+      "Which student would you like to register?\n\n"+list+"\n\nEnter the student's number:"
+    );
+
+    if(choice===null)return;
+
+    const i=Number(choice)-1;
+
+    if(!Number.isInteger(i)||i<0||i>=children.length){
+      throw new Error("Choose a valid student number.");
+    }
+
+    const student=children[i];
+    const sid=childId(student,i);
+    const studentId=`${currentUser.uid}_${sid}`;
+    const registrationId=`${currentUser.uid}__${sid}__${classId}`;
+
+    const regRef=db.collection("registrations").doc(registrationId);
+    const settingsRef=db.collection("settings").doc("registration");
+
     await db.runTransaction(async tx=>{
-      const [f,c,r,s]=await Promise.all([tx.get(familyRef),tx.get(classRef),tx.get(regRef),tx.get(settingsRef)]);
-      if(!f.exists||!isApproved(f.data()))throw new Error("Your family account is not approved.");
-      const freshChildren=f.data().children||[];if(!freshChildren.some(ch=>JSON.stringify(ch)===JSON.stringify(student)))throw new Error("That student is no longer on your family account. Refresh and try again.");
-      if(r.exists)throw new Error("This student already has a registration for this class.");
-      if(!c.exists)throw new Error("Class not found.");const cl=c.data();
+      const [f,c,r,s]=await Promise.all([
+        tx.get(familyRef),
+        tx.get(classRef),
+        tx.get(regRef),
+        tx.get(settingsRef)
+      ]);
+
+      if(!f.exists||!isFamilyEnabled(f.data())||!isApproved(f.data())){
+        throw new Error("Your family account is not approved.");
+      }
+
+      const freshChildren=f.data().children||[];
+
+      if(!freshChildren.some(ch=>childId(ch,freshChildren.indexOf(ch))===sid)){
+        throw new Error("That student is no longer on your family account. Refresh and try again.");
+      }
+
+      if(r.exists){
+        throw new Error("This student already has a registration for this class.");
+      }
+
+      if(!c.exists)throw new Error("Class not found.");
+
+      const cl=c.data();
+
       if(cl.active!==true)throw new Error("This class is not open.");
-      if(student.age<cl.minAge||student.age>cl.maxAge)throw new Error("This student does not meet the class age requirements.");
+
+      if(student.age<cl.minAge||student.age>cl.maxAge){
+        throw new Error("This student does not meet the class age requirements.");
+      }
+
       if(!s.exists)throw new Error("Registration has not been configured.");
-      const w=s.data(),now=Date.now(),p=w.priorityOpenAt?.toDate?.().getTime(),g=w.generalOpenAt?.toDate?.().getTime(),end=w.closeAt?.toDate?.().getTime();
-      if(w.enabled!==true||(end&&now>end))throw new Error("Registration is closed.");
+
+      const w=s.data();
+      const now=Date.now();
+      const p=w.priorityOpenAt?.toDate?.().getTime();
+      const g=w.generalOpenAt?.toDate?.().getTime();
+      const end=w.closeAt?.toDate?.().getTime();
+
+      if(w.enabled!==true||(end&&now>end)){
+        throw new Error("Registration is closed.");
+      }
+
       const returning=f.data().returningFamily===true;
-      if(!(returning&&p&&now>=p)&&!(g&&now>=g))throw new Error(returning?"Returning-family registration has not opened yet.":"General registration has not opened yet.");
-      const enrolled=Number(cl.enrolledCount||0),status=enrolled<Number(cl.capacity)?"registered":"waitlisted";
-      tx.set(regRef,{familyId:currentUser.uid,studentId,student,studentName:childLabel(student),studentAge:student.age,classId,className:cl.name,teacherUid:cl.teacherUid||null,status,createdAt:SERVER_TIME()});
-      if(status==="registered")tx.update(classRef,{enrolledCount:enrolled+1,lastRegistrationId:registrationId});
+
+      if(!(returning&&p&&now>=p)&&!(g&&now>=g)){
+        throw new Error(returning
+          ?"Returning-family registration has not opened yet."
+          :"General registration has not opened yet.");
+      }
+
+      const enrolled=Number(cl.enrolledCount||0);
+      const status=enrolled<Number(cl.capacity)?"registered":"waitlisted";
+
+      tx.set(regRef,{
+        familyId:currentUser.uid,
+        studentId,
+        student,
+        studentName:childLabel(student),
+        studentAge:student.age,
+        classId,
+        className:cl.name,
+        teacherUid:cl.teacherUid||null,
+        status,
+        createdAt:SERVER_TIME()
+      });
+
+      if(status==="registered"){
+        tx.update(classRef,{
+          enrolledCount:enrolled+1,
+          lastRegistrationId:registrationId
+        });
+      }
     });
-    portalNotice("Your registration has been submitted.");showPage("registrations");
-  }catch(e){portalNotice(e.message||"Unable to register.");}
+
+    portalNotice("Your registration has been submitted.");
+    showPage("registrations");
+
+  }catch(e){
+    portalNotice(e.message||"Unable to register.");
+  }
 }
+
 async function registrationsPage(content){
   try{
     let docs=[];
@@ -345,16 +768,14 @@ async function registrationsPage(content){
       if(hasRole("family")){
         queries.push(
           db.collection("registrations")
-            .where("familyId","==",currentUser.uid)
-            .get()
+            .where("familyId","==",currentUser.uid).get()
         );
       }
 
       if(hasRole("teacher")){
         queries.push(
           db.collection("registrations")
-            .where("teacherUid","==",currentUser.uid)
-            .get()
+            .where("teacherUid","==",currentUser.uid).get()
         );
       }
 
@@ -370,7 +791,7 @@ async function registrationsPage(content){
 
     let html=`
       <div class="card">
-        <h2>${hasRole("family")&&!hasRole("teacher")
+        <h2>${hasRole("family")&&!hasRole("teacher")&&!hasRole("admin")
           ?"My Registrations"
           :"Registrations"}</h2>
     `;
@@ -384,26 +805,17 @@ async function registrationsPage(content){
 
       html+=`
         <div class="item">
-          <h3>${escapeHTML(r.className)}</h3>
-
-          <p>Student: ${escapeHTML(r.studentName)}</p>
-
-          <p>
-            Status:
-            <span class="pill">${escapeHTML(r.status)}</span>
-          </p>
+          <h3>${escapeHTML(r.className||"Class")}</h3>
+          <p>Student: ${escapeHTML(r.studentName||"")}</p>
+          <p>Status: <span class="pill">${escapeHTML(r.status||"Unknown")}</span></p>
       `;
 
       if(r.answers){
         Object.values(r.answers).forEach(a=>{
           html+=`
             <p>
-              <strong>${escapeHTML(a.question)}:</strong>
-              ${escapeHTML(
-                Array.isArray(a.answer)
-                  ?a.answer.join(", ")
-                  :a.answer
-              )}
+              <strong>${escapeHTML(a.question||"")}</strong>:
+              ${escapeHTML(Array.isArray(a.answer)?a.answer.join(", "):a.answer)}
             </p>
           `;
         });
@@ -420,18 +832,14 @@ async function registrationsPage(content){
               Allergies: ${escapeHTML(child.allergies||"None listed")}
               · EpiPen: ${escapeHTML(child.epipen||"Not specified")}
             </p>
-            <p>
-              Accommodations:
-              ${escapeHTML(child.accommodations||"None listed")}
-            </p>
+            <p>Accommodations: ${escapeHTML(child.accommodations||"None listed")}</p>
           </div>
         `;
       }
 
       if(hasRole("admin")&&r.status==="waitlisted"){
         html+=`
-          <button class="gold"
-            onclick="promoteWaitlist('${d.id}')">
+          <button class="gold" onclick="promoteWaitlist('${d.id}')">
             Promote from Waitlist
           </button>
         `;
@@ -439,8 +847,7 @@ async function registrationsPage(content){
 
       if(hasRole("admin")){
         html+=`
-          <button class="danger"
-            onclick="cancelRegistration('${d.id}')">
+          <button class="danger" onclick="cancelRegistration('${d.id}')">
             Cancel Registration
           </button>
         `;
