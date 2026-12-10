@@ -511,6 +511,238 @@ async function promoteWaitlist(id){
   const ref=db.collection("registrations").doc(id);await db.runTransaction(async tx=>{const r=await tx.get(ref);if(!r.exists||r.data().status!=="waitlisted")throw new Error("This waitlist entry is no longer available.");const cr=db.collection("classes").doc(r.data().classId),c=await tx.get(cr);if(!c.exists)throw new Error("Class not found.");const d=c.data();if((d.enrolledCount||0)>=d.capacity)throw new Error("The class is still full.");tx.update(ref,{status:"registered",promotedAt:SERVER_TIME()});tx.update(cr,{enrolledCount:(d.enrolledCount||0)+1});});showPage("registrations");
 }
 async function familiesPage(content){
+  const [familiesSnap,teachersSnap]=await Promise.all([
+    db.collection("families").get(),
+    db.collection("teachers").get()
+  ]);
+
+  const teacherMap={};
+
+  teachersSnap.forEach(d=>{
+    teacherMap[d.id]=d.data();
+  });
+
+  let students=0,pending=0;
+
+  familiesSnap.forEach(d=>{
+    const f=d.data();
+    students+=(f.children||[]).length;
+    if(!isApproved(f))pending++;
+  });
+
+  let html=`
+    <div class="card">
+      <h2>Family Management</h2>
+      <div class="grid">
+        <div class="stat"><strong>${familiesSnap.size}</strong>Families</div>
+        <div class="stat"><strong>${pending}</strong>Pending Approval</div>
+        <div class="stat"><strong>${students}</strong>Students</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Family Accounts & Roles</h2>
+      <p class="small">
+        Check the roles assigned to each account. A person may be both a
+        parent and a teacher.
+      </p>
+      <input id="familySearch" placeholder="Search families"
+        oninput="filterFamilies()">
+  `;
+
+  familiesSnap.forEach(d=>{
+    const f=d.data();
+    const uid=d.id;
+    const kids=f.children||[];
+    const parent=[
+      f.parentFirstName,
+      f.parentLastName
+    ].filter(Boolean).join(" ")||"Family";
+
+    const teacher=teacherMap[uid];
+    const familyEnabled=f.familyAccess!==false;
+    const teacherEnabled=!!(teacher && teacher.active===true);
+
+    html+=`
+      <div class="item family-item">
+
+        <h3>${escapeHTML(parent)}</h3>
+
+        <p>
+          ${escapeHTML(f.email||"")}
+          ·
+          ${escapeHTML(f.phone||"")}
+        </p>
+
+        <p>
+          Status:
+          <strong>${isApproved(f)?"Approved":"Pending"}</strong>
+        </p>
+
+        <div class="notice">
+          <strong>Account Roles</strong>
+
+          <p>
+            <label>
+              <input
+                type="checkbox"
+                class="inline"
+                style="width:auto"
+                ${familyEnabled?"checked":""}
+                onchange="setPortalRole('${uid}','family',this.checked)"
+              >
+              Family / Parent
+            </label>
+          </p>
+
+          <p>
+            <label>
+              <input
+                type="checkbox"
+                class="inline"
+                style="width:auto"
+                ${teacherEnabled?"checked":""}
+                onchange="setPortalRole('${uid}','teacher',this.checked)"
+              >
+              Teacher
+            </label>
+          </p>
+
+          <p class="small">
+            Administrator access continues to be managed separately.
+          </p>
+        </div>
+
+        <p>Returning family: ${f.returningFamily===true?"Yes":"No"}</p>
+
+        <button class="light"
+          onclick="editFamily('${uid}')">Edit Family</button>
+
+        <button class="light"
+          onclick="toggleReturning('${uid}',${f.returningFamily===true})">
+          ${f.returningFamily===true?"Remove Returning Status":"Mark Returning Family"}
+        </button>
+
+        ${!isApproved(f)?`
+          <button class="gold"
+            onclick="approveFamily('${uid}')">
+            Approve Family
+          </button>
+        `:""}
+
+        <button class="light"
+          onclick="addStudentForFamily('${uid}')">
+          Add Student
+        </button>
+
+        <button class="danger"
+          onclick="confirmDeleteFamily('${uid}','')">
+          Delete Family
+        </button>
+
+        <div class="notice">
+          <strong>Children (${kids.length})</strong>
+
+          ${kids.map((c,i)=>`
+            <div>
+              ${escapeHTML(childLabel(c))} — Age ${escapeHTML(c.age)}
+              <button class="light"
+                onclick="editFamilyStudent('${uid}',${i})">
+                Edit
+              </button>
+              <button class="danger"
+                onclick="confirmDeleteStudent('${uid}',${i},'')">
+                Delete Student
+              </button>
+            </div>
+          `).join("")||"<p>No children listed.</p>"}
+        </div>
+      </div>
+    `;
+  });
+
+  content.innerHTML=html+"</div>";
+}
+
+async function setPortalRole(uid,role,enabled){
+  if(!hasRole("admin")){
+    portalNotice("Only administrators can change account roles.");
+    showPage("families");
+    return;
+  }
+
+  try{
+    if(role==="family"){
+      const ref=db.collection("families").doc(uid);
+      const snap=await ref.get();
+
+      if(!snap.exists){
+        throw new Error("The family profile could not be found.");
+      }
+
+      // Preserve the entire family profile and all student information.
+      await ref.update({
+        familyAccess:enabled,
+        updatedAt:SERVER_TIME()
+      });
+    }
+
+    else if(role==="teacher"){
+      const ref=db.collection("teachers").doc(uid);
+      const familySnap=await db.collection("families").doc(uid).get();
+
+      if(!familySnap.exists){
+        throw new Error("The family account could not be found.");
+      }
+
+      const f=familySnap.data();
+
+      if(enabled){
+        await ref.set({
+          uid,
+          name:[
+            f.parentFirstName||"",
+            f.parentLastName||""
+          ].join(" ").trim(),
+          email:f.email||"",
+          active:true,
+          assignedClasses:[],
+          updatedAt:SERVER_TIME()
+        },{merge:true});
+      }else{
+        if(ref){
+          await ref.set({
+            active:false,
+            updatedAt:SERVER_TIME()
+          },{merge:true});
+        }
+      }
+    }
+
+    portalNotice(
+      role==="family"
+        ? (enabled?"Family access enabled.":"Family access disabled.")
+        : (enabled?"Teacher access enabled.":"Teacher access disabled."),
+      "success"
+    );
+
+    await loadUserRole();
+    showPage("families");
+
+  }catch(e){
+    portalNotice(e.message||"Unable to update account roles.");
+    showPage("families");
+  }
+}
+
+function filterFamilies(){
+  const q=document.getElementById("familySearch").value.toLowerCase();
+
+  document.querySelectorAll(".family-item").forEach(el=>{
+    el.style.display=
+      el.textContent.toLowerCase().includes(q)?"":"none";
+  });
+}
   const snap=await db.collection("families").get();let students=0,pending=0;
   snap.forEach(d=>{const f=d.data();students+=(f.children||[]).length;if(!isApproved(f))pending++;});
   let html=`<div class="card"><h2>Family Management</h2><div class="grid"><div class="stat"><strong>${snap.size}</strong>Families</div><div class="stat"><strong>${pending}</strong>Pending Approval</div><div class="stat"><strong>${students}</strong>Students</div></div></div><div class="card"><h2>Family Accounts</h2><input id="familySearch" placeholder="Search families" oninput="filterFamilies()">`;
