@@ -80,7 +80,19 @@ const firebaseConfig = {
 firebase.initializeApp(firebaseConfig);
 const auth=firebase.auth(), db=firebase.firestore();
 const SERVER_TIME=firebase.firestore.FieldValue.serverTimestamp;
-let currentUser=null,currentRole=null,currentFamily=null,currentPage="home";
+let currentUser=null;
+let currentRole=null;
+let currentRoles=[];
+let currentFamily=null;
+let currentPage="home";
+
+function hasRole(role){
+  return currentRoles.includes(role);
+}
+
+function isFamilyEnabled(family){
+  return family && family.familyAccess !== false;
+}
 
 function escapeHTML(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function showMessage(id,msg,type=""){const el=document.getElementById(id);if(el)el.innerHTML=`<div class="notice ${type}">${escapeHTML(msg)}</div>`;}
