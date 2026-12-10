@@ -866,368 +866,1682 @@ async function registrationsPage(content){
     `;
   }
 }
-async function cancelRegistration(id){
-  if(!portalConfirm("Cancel this registration?"))return;
-  const ref=db.collection("registrations").doc(id);
-  await db.runTransaction(async tx=>{const r=await tx.get(ref);if(!r.exists)return;const data=r.data();if(data.status==="registered"){const cr=db.collection("classes").doc(data.classId),c=await tx.get(cr);if(c.exists)tx.update(cr,{enrolledCount:Math.max(0,(c.data().enrolledCount||0)-1)});}tx.delete(ref);});
-  showPage("registrations");
+// ============================================================
+// REGISTRATIONS: CANCEL AND WAITLIST
+// ============================================================
+
+async function cancelRegistration(id) {
+  try {
+    if (!portalConfirm("Cancel this registration?")) return;
+
+    const ref = db.collection("registrations").doc(id);
+
+    await db.runTransaction(async tx => {
+      const registrationSnap = await tx.get(ref);
+
+      if (!registrationSnap.exists) {
+        throw new Error("Registration not found.");
+      }
+
+      const registration = registrationSnap.data();
+
+      // Only an administrator, the owning family, or the assigned
+      // teacher may cancel a registration.
+      if (!hasRole("admin")) {
+        const isFamilyOwner =
+          hasRole("family") &&
+          registration.familyId === currentUser.uid;
+
+        let isAssignedTeacher = false;
+
+        if (hasRole("teacher")) {
+          const classRef = db.collection("classes").doc(registration.classId);
+          const classSnap = await tx.get(classRef);
+
+          isAssignedTeacher =
+            classSnap.exists &&
+            classSnap.data().teacherUid === currentUser.uid;
+        }
+
+        if (!isFamilyOwner && !isAssignedTeacher) {
+          throw new Error("You do not have permission to cancel this registration.");
+        }
+      }
+
+      if (registration.status === "registered") {
+        const classRef = db.collection("classes").doc(registration.classId);
+        const classSnap = await tx.get(classRef);
+
+        if (classSnap.exists) {
+          const enrolledCount = Number(classSnap.data().enrolledCount || 0);
+
+          tx.update(classRef, {
+            enrolledCount: Math.max(0, enrolledCount - 1)
+          });
+        }
+      }
+
+      tx.delete(ref);
+    });
+
+    portalNotice("Registration canceled.", "success");
+    showPage("registrations");
+
+  } catch (e) {
+    portalNotice(e.message || "Unable to cancel registration.");
+  }
 }
-async function promoteWaitlist(id){
-  const ref=db.collection("registrations").doc(id);await db.runTransaction(async tx=>{const r=await tx.get(ref);if(!r.exists||r.data().status!=="waitlisted")throw new Error("This waitlist entry is no longer available.");const cr=db.collection("classes").doc(r.data().classId),c=await tx.get(cr);if(!c.exists)throw new Error("Class not found.");const d=c.data();if((d.enrolledCount||0)>=d.capacity)throw new Error("The class is still full.");tx.update(ref,{status:"registered",promotedAt:SERVER_TIME()});tx.update(cr,{enrolledCount:(d.enrolledCount||0)+1});});showPage("registrations");
+
+
+async function promoteWaitlist(id) {
+  if (!hasRole("admin")) {
+    portalNotice("Only administrators can promote waitlisted students.");
+    return;
+  }
+
+  try {
+    const registrationRef = db.collection("registrations").doc(id);
+
+    await db.runTransaction(async tx => {
+      const registrationSnap = await tx.get(registrationRef);
+
+      if (
+        !registrationSnap.exists ||
+        registrationSnap.data().status !== "waitlisted"
+      ) {
+        throw new Error("This waitlist entry is no longer available.");
+      }
+
+      const registration = registrationSnap.data();
+      const classRef = db.collection("classes").doc(registration.classId);
+      const classSnap = await tx.get(classRef);
+
+      if (!classSnap.exists) {
+        throw new Error("Class not found.");
+      }
+
+      const classData = classSnap.data();
+      const enrolledCount = Number(classData.enrolledCount || 0);
+      const capacity = Number(classData.capacity || 0);
+
+      if (enrolledCount >= capacity) {
+        throw new Error("The class is still full.");
+      }
+
+      tx.update(registrationRef, {
+        status: "registered",
+        promotedAt: SERVER_TIME()
+      });
+
+      tx.update(classRef, {
+        enrolledCount: enrolledCount + 1
+      });
+    });
+
+    portalNotice("Student promoted from the waitlist.", "success");
+    showPage("registrations");
+
+  } catch (e) {
+    portalNotice(e.message || "Unable to promote this student.");
+  }
 }
-async function familiesPage(content){
-  const [familiesSnap,teachersSnap]=await Promise.all([
-    db.collection("families").get(),
-    db.collection("teachers").get()
-  ]);
 
-  const teacherMap={};
 
-  teachersSnap.forEach(d=>{
-    teacherMap[d.id]=d.data();
-  });
+// ============================================================
+// FAMILY MANAGEMENT
+// ============================================================
 
-  let students=0,pending=0;
-
-  familiesSnap.forEach(d=>{
-    const f=d.data();
-    students+=(f.children||[]).length;
-    if(!isApproved(f))pending++;
-  });
-
-  let html=`
-    <div class="card">
-      <h2>Family Management</h2>
-      <div class="grid">
-        <div class="stat"><strong>${familiesSnap.size}</strong>Families</div>
-        <div class="stat"><strong>${pending}</strong>Pending Approval</div>
-        <div class="stat"><strong>${students}</strong>Students</div>
-      </div>
-    </div>
-
-    <div class="card">
-      <h2>Family Accounts & Roles</h2>
-      <p class="small">
-        Check the roles assigned to each account. A person may be both a
-        parent and a teacher.
-      </p>
-      <input id="familySearch" placeholder="Search families"
-        oninput="filterFamilies()">
-  `;
-
-  familiesSnap.forEach(d=>{
-    const f=d.data();
-    const uid=d.id;
-    const kids=f.children||[];
-    const parent=[
-      f.parentFirstName,
-      f.parentLastName
-    ].filter(Boolean).join(" ")||"Family";
-
-    const teacher=teacherMap[uid];
-    const familyEnabled=f.familyAccess!==false;
-    const teacherEnabled=!!(teacher && teacher.active===true);
-
-    html+=`
-      <div class="item family-item">
-
-        <h3>${escapeHTML(parent)}</h3>
-
-        <p>
-          ${escapeHTML(f.email||"")}
-          ·
-          ${escapeHTML(f.phone||"")}
-        </p>
-
-        <p>
-          Status:
-          <strong>${isApproved(f)?"Approved":"Pending"}</strong>
-        </p>
-
-        <div class="notice">
-          <strong>Account Roles</strong>
-
-          <p>
-            <label>
-              <input
-                type="checkbox"
-                class="inline"
-                style="width:auto"
-                ${familyEnabled?"checked":""}
-                onchange="setPortalRole('${uid}','family',this.checked)"
-              >
-              Family / Parent
-            </label>
-          </p>
-
-          <p>
-            <label>
-              <input
-                type="checkbox"
-                class="inline"
-                style="width:auto"
-                ${teacherEnabled?"checked":""}
-                onchange="setPortalRole('${uid}','teacher',this.checked)"
-              >
-              Teacher
-            </label>
-          </p>
-
-          <p class="small">
-            Administrator access continues to be managed separately.
-          </p>
-        </div>
-
-        <p>Returning family: ${f.returningFamily===true?"Yes":"No"}</p>
-
-        <button class="light"
-          onclick="editFamily('${uid}')">Edit Family</button>
-
-        <button class="light"
-          onclick="toggleReturning('${uid}',${f.returningFamily===true})">
-          ${f.returningFamily===true?"Remove Returning Status":"Mark Returning Family"}
-        </button>
-
-        ${!isApproved(f)?`
-          <button class="gold"
-            onclick="approveFamily('${uid}')">
-            Approve Family
-          </button>
-        `:""}
-
-        <button class="light"
-          onclick="addStudentForFamily('${uid}')">
-          Add Student
-        </button>
-
-        <button class="danger"
-          onclick="confirmDeleteFamily('${uid}','')">
-          Delete Family
-        </button>
-
-        <div class="notice">
-          <strong>Children (${kids.length})</strong>
-
-          ${kids.map((c,i)=>`
-            <div>
-              ${escapeHTML(childLabel(c))} — Age ${escapeHTML(c.age)}
-              <button class="light"
-                onclick="editFamilyStudent('${uid}',${i})">
-                Edit
-              </button>
-              <button class="danger"
-                onclick="confirmDeleteStudent('${uid}',${i},'')">
-                Delete Student
-              </button>
-            </div>
-          `).join("")||"<p>No children listed.</p>"}
-        </div>
+async function familiesPage(content) {
+  if (!hasRole("admin")) {
+    content.innerHTML = `
+      <div class="card">
+        <h2>Access Denied</h2>
+        <p>Only administrators can manage family accounts.</p>
       </div>
     `;
-  });
+    return;
+  }
 
-  content.innerHTML=html+"</div>";
+  try {
+    const [familiesSnap, teachersSnap] = await Promise.all([
+      db.collection("families").get(),
+      db.collection("teachers").get()
+    ]);
+
+    const teacherMap = {};
+
+    teachersSnap.forEach(doc => {
+      teacherMap[doc.id] = doc.data();
+    });
+
+    let studentCount = 0;
+    let pendingCount = 0;
+
+    familiesSnap.forEach(doc => {
+      const family = doc.data();
+
+      studentCount += (family.children || []).length;
+
+      if (!isApproved(family)) {
+        pendingCount++;
+      }
+    });
+
+    let html = `
+      <div class="card">
+        <h2>Family Management</h2>
+
+        <div class="grid">
+          <div class="stat">
+            <strong>${familiesSnap.size}</strong>
+            Families
+          </div>
+
+          <div class="stat">
+            <strong>${pendingCount}</strong>
+            Pending Approval
+          </div>
+
+          <div class="stat">
+            <strong>${studentCount}</strong>
+            Students
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Family Accounts & Roles</h2>
+
+        <p class="small">
+          Check the roles assigned to each account. One person can be
+          both a parent and a teacher. Administrator access is managed
+          separately.
+        </p>
+
+        <input
+          id="familySearch"
+          placeholder="Search families"
+          oninput="filterFamilies()"
+        >
+    `;
+
+    familiesSnap.forEach(doc => {
+      const family = doc.data();
+      const uid = doc.id;
+      const children = family.children || [];
+
+      const parentName = [
+        family.parentFirstName,
+        family.parentLastName
+      ].filter(Boolean).join(" ") || "Family";
+
+      const teacher = teacherMap[uid];
+
+      const familyEnabled = family.familyAccess !== false;
+      const teacherEnabled = !!(teacher && teacher.active === true);
+
+      html += `
+        <div class="item family-item">
+
+          <h3>${escapeHTML(parentName)}</h3>
+
+          <p>
+            ${escapeHTML(family.email || "")}
+            ·
+            ${escapeHTML(family.phone || "")}
+          </p>
+
+          <p>
+            Status:
+            <strong>
+              ${isApproved(family) ? "Approved" : "Pending Approval"}
+            </strong>
+          </p>
+
+          <div class="notice">
+            <strong>Account Roles</strong>
+
+            <p>
+              <label>
+                <input
+                  type="checkbox"
+                  class="inline"
+                  style="width:auto"
+                  ${familyEnabled ? "checked" : ""}
+                  onchange="setPortalRole('${uid}','family',this.checked)"
+                >
+                Family / Parent
+              </label>
+            </p>
+
+            <p>
+              <label>
+                <input
+                  type="checkbox"
+                  class="inline"
+                  style="width:auto"
+                  ${teacherEnabled ? "checked" : ""}
+                  onchange="setPortalRole('${uid}','teacher',this.checked)"
+                >
+                Teacher
+              </label>
+            </p>
+
+            <p class="small">
+              Administrator access is managed separately.
+            </p>
+          </div>
+
+          <p>
+            Returning family:
+            ${family.returningFamily === true ? "Yes" : "No"}
+          </p>
+
+          <button
+            class="light"
+            onclick="editFamily('${uid}')"
+          >
+            Edit Family
+          </button>
+
+          <button
+            class="light"
+            onclick="toggleReturning('${uid}',${family.returningFamily === true})"
+          >
+            ${family.returningFamily === true
+              ? "Remove Returning Status"
+              : "Mark Returning Family"}
+          </button>
+
+          ${!isApproved(family) ? `
+            <button
+              class="gold"
+              onclick="approveFamily('${uid}')"
+            >
+              Approve Family
+            </button>
+          ` : ""}
+
+          <button
+            class="light"
+            onclick="addStudentForFamily('${uid}')"
+          >
+            Add Student
+          </button>
+
+          <button
+            class="danger"
+            onclick="confirmDeleteFamily('${uid}','${escapeHTML(parentName)}')"
+          >
+            Delete Family
+          </button>
+
+          <div class="notice">
+            <strong>Children (${children.length})</strong>
+
+            ${
+              children.map((child, index) => `
+                <div>
+                  ${escapeHTML(childLabel(child))}
+                  — Age ${escapeHTML(child.age)}
+
+                  <button
+                    class="light"
+                    onclick="editFamilyStudent('${uid}',${index})"
+                  >
+                    Edit
+                  </button>
+
+                  <button
+                    class="danger"
+                    onclick="confirmDeleteStudent('${uid}',${index},'${escapeHTML(childLabel(child))}')"
+                  >
+                    Delete Student
+                  </button>
+                </div>
+              `).join("") || "<p>No children listed.</p>"
+            }
+          </div>
+
+        </div>
+      `;
+    });
+
+    content.innerHTML = html + "</div>";
+
+  } catch (e) {
+    console.error("familiesPage error:", e);
+
+    content.innerHTML = `
+      <div class="card">
+        <h2>Unable to Load Families</h2>
+        <p>${escapeHTML(e.message || "Please try again.")}</p>
+      </div>
+    `;
+  }
 }
 
-async function setPortalRole(uid,role,enabled){
-  if(!hasRole("admin")){
+
+// ============================================================
+// ASSIGN OR REMOVE FAMILY AND TEACHER ROLES
+// ============================================================
+
+async function setPortalRole(uid, role, enabled) {
+  if (!hasRole("admin")) {
     portalNotice("Only administrators can change account roles.");
     showPage("families");
     return;
   }
 
-  try{
-    if(role==="family"){
-      const ref=db.collection("families").doc(uid);
-      const snap=await ref.get();
+  try {
+    if (role !== "family" && role !== "teacher") {
+      throw new Error("Invalid account role.");
+    }
 
-      if(!snap.exists){
-        throw new Error("The family profile could not be found.");
-      }
+    const familyRef = db.collection("families").doc(uid);
+    const familySnap = await familyRef.get();
 
-      // Preserve the entire family profile and all student information.
-      await ref.update({
-        familyAccess:enabled,
-        updatedAt:SERVER_TIME()
+    if (!familySnap.exists) {
+      throw new Error("The family account could not be found.");
+    }
+
+    const family = familySnap.data();
+
+    if (role === "family") {
+      await familyRef.update({
+        familyAccess: enabled,
+        updatedAt: SERVER_TIME()
       });
     }
 
-    else if(role==="teacher"){
-      const ref=db.collection("teachers").doc(uid);
-      const familySnap=await db.collection("families").doc(uid).get();
+    if (role === "teacher") {
+      const teacherRef = db.collection("teachers").doc(uid);
 
-      if(!familySnap.exists){
-        throw new Error("The family account could not be found.");
-      }
+      if (enabled) {
+        const existingTeacher = await teacherRef.get();
 
-      const f=familySnap.data();
+        const existingData = existingTeacher.exists
+          ? existingTeacher.data()
+          : {};
 
-      if(enabled){
-        await ref.set({
-          uid,
-          name:[
-            f.parentFirstName||"",
-            f.parentLastName||""
+        await teacherRef.set({
+          uid: uid,
+          name: [
+            family.parentFirstName || "",
+            family.parentLastName || ""
           ].join(" ").trim(),
-          email:f.email||"",
-          active:true,
-          assignedClasses:[],
-          updatedAt:SERVER_TIME()
-        },{merge:true});
-      }else{
-        if(ref){
-          await ref.set({
-            active:false,
-            updatedAt:SERVER_TIME()
-          },{merge:true});
-        }
+          email: family.email || "",
+          active: true,
+          assignedClasses: existingData.assignedClasses || [],
+          updatedAt: SERVER_TIME()
+        }, { merge: true });
+
+      } else {
+        await teacherRef.set({
+          active: false,
+          updatedAt: SERVER_TIME()
+        }, { merge: true });
       }
     }
 
     portalNotice(
-      role==="family"
-        ? (enabled?"Family access enabled.":"Family access disabled.")
-        : (enabled?"Teacher access enabled.":"Teacher access disabled."),
+      role === "family"
+        ? (enabled ? "Family access enabled." : "Family access disabled.")
+        : (enabled ? "Teacher access enabled." : "Teacher access disabled."),
       "success"
     );
 
     await loadUserRole();
     showPage("families");
 
-  }catch(e){
-    portalNotice(e.message||"Unable to update account roles.");
+  } catch (e) {
+    console.error("setPortalRole error:", e);
+
+    portalNotice(e.message || "Unable to update account roles.");
     showPage("families");
   }
 }
 
-function filterFamilies(){
-  const q=document.getElementById("familySearch").value.toLowerCase();
 
-  document.querySelectorAll(".family-item").forEach(el=>{
-    el.style.display=
-      el.textContent.toLowerCase().includes(q)?"":"none";
+// ============================================================
+// FAMILY SEARCH
+// ============================================================
+
+function filterFamilies() {
+  const searchInput = document.getElementById("familySearch");
+
+  if (!searchInput) return;
+
+  const query = searchInput.value.toLowerCase().trim();
+
+  document.querySelectorAll(".family-item").forEach(element => {
+    element.style.display =
+      element.textContent.toLowerCase().includes(query)
+        ? ""
+        : "none";
   });
 }
-  const snap=await db.collection("families").get();let students=0,pending=0;
-  snap.forEach(d=>{const f=d.data();students+=(f.children||[]).length;if(!isApproved(f))pending++;});
-  let html=`<div class="card"><h2>Family Management</h2><div class="grid"><div class="stat"><strong>${snap.size}</strong>Families</div><div class="stat"><strong>${pending}</strong>Pending Approval</div><div class="stat"><strong>${students}</strong>Students</div></div></div><div class="card"><h2>Family Accounts</h2><input id="familySearch" placeholder="Search families" oninput="filterFamilies()">`;
-  snap.forEach(d=>{const f=d.data(),kids=f.children||[],parent=[f.parentFirstName,f.parentLastName].filter(Boolean).join(" ")||"Family";
-    html+=`<div class="item family-item"><h3>${escapeHTML(parent)}</h3><p>${escapeHTML(f.email||"")} · ${escapeHTML(f.phone||"")}</p><p>Status: <strong>${isApproved(f)?"Approved":"Pending"}</strong></p><p>Returning family: ${f.returningFamily===true?"Yes":"No"}</p><button class="light" onclick="editFamily('${d.id}')">Edit Family</button><button class="light" onclick="toggleReturning('${d.id}',${f.returningFamily===true})">${f.returningFamily===true?"Remove Returning Status":"Mark Returning Family"}</button>${!isApproved(f)?`<button class="gold" onclick="approveFamily('${d.id}')">Approve Family</button>`:""}<button class="light" onclick="addStudentForFamily('${d.id}')">Add Student</button><button class="danger" onclick="confirmDeleteFamily('${d.id}','')">Delete Family</button><div class="notice"><strong>Children (${kids.length})</strong>${kids.map((c,i)=>`<div>${escapeHTML(childLabel(c))} — Age ${escapeHTML(c.age)} <button class="light" onclick="editFamilyStudent('${d.id}',${i})">Edit</button><button class="danger" onclick="confirmDeleteStudent('${d.id}',${i},'')">Delete Student</button></div>`).join("")||"<p>No children listed.</p>"}</div></div>`;
-  });
-  content.innerHTML=html+`</div>`;
-}
-function filterFamilies(){const q=document.getElementById("familySearch").value.toLowerCase();document.querySelectorAll(".family-item").forEach(el=>el.style.display=el.textContent.toLowerCase().includes(q)?"":"none");}
-async function approveFamily(id){if(!portalConfirm("Approve this family?"))return;await db.collection("families").doc(id).update({status:"approved",approved:true});showPage("families");}
-async function toggleReturning(id,current){await db.collection("families").doc(id).update({returningFamily:!current});showPage("families");}
-async function editFamily(id){
-  const ref=db.collection("families").doc(id),s=await ref.get(),f=s.data();
-  const first=portalPromptDisabled("Parent first name:",f.parentFirstName||"");if(first===null)return;
-  const last=portalPromptDisabled("Parent last name:",f.parentLastName||"");if(last===null)return;
-  const phone=portalPromptDisabled("Phone:",f.phone||"");if(phone===null)return;
-  await ref.update({parentFirstName:first.trim(),parentLastName:last.trim(),phone:phone.trim()});showPage("families");
-}
-async function addStudentForFamily(id){
-  const ref=db.collection("families").doc(id),s=await ref.get(),kids=s.data().children||[];
-  const firstName=portalPromptDisabled("Child first name:");if(!firstName?.trim())return;
-  const lastName=portalPromptDisabled("Child last name:");if(!lastName?.trim())return;
-  const age=Number(portalPromptDisabled("Child age:"));if(!Number.isInteger(age)||age<1||age>25){portalNotice("Enter a valid age.");return;}
-  kids.push({childId:`c_${Date.now()}`,firstName:firstName.trim(),lastName:lastName.trim(),age});await ref.update({children:kids});showPage("families");
-}
-async function editFamilyStudent(id,i){
-  const ref=db.collection("families").doc(id),s=await ref.get(),kids=s.data().children||[],c=kids[i];if(!c)return;
-  const firstName=portalPromptDisabled("First name:",c.firstName||"");if(firstName===null)return;
-  const lastName=portalPromptDisabled("Last name:",c.lastName||"");if(lastName===null)return;
-  const age=Number(portalPromptDisabled("Age:",c.age||""));if(!firstName.trim()||!lastName.trim()||!Number.isInteger(age)||age<1||age>25){portalNotice("Enter a valid name and age.");return;}
-  kids[i]={...c,firstName:firstName.trim(),lastName:lastName.trim(),age};await ref.update({children:kids});showPage("families");
-}
-function confirmDeleteFamily(id,label){
- const root=document.getElementById("dashboardContent");
- root.innerHTML=`<div class="card"><h2>Delete Family</h2><div class="notice error"><strong>Are you sure you want to delete ${escapeHTML(label||"this family")}?</strong><p>This permanently removes the family record, its student records, private student information, registrations, and semester conduct agreements. This cannot be undone.</p><p>The family's Firebase Authentication login is NOT deleted by this portal. That requires a secure Firebase Admin/Cloud Function.</p></div><button class="danger" onclick="deleteFamilyData('${id}')">Yes, Delete Family Data</button><button class="light" onclick="showPage('families')">Cancel</button></div>`;
-}
-function confirmDeleteStudent(familyId,index,label){
- const root=document.getElementById("dashboardContent");
- root.innerHTML=`<div class="card"><h2>Delete Student</h2><div class="notice error"><strong>Are you sure you want to delete ${escapeHTML(label||"this student")}?</strong><p>This removes the student from the family, deletes their private student information, and cancels their class registrations. This cannot be undone.</p></div><button class="danger" onclick="deleteStudentData('${familyId}',${Number(index)})">Yes, Delete Student</button><button class="light" onclick="showPage('${currentRole==='admin'?'families':'students'}')">Cancel</button></div>`;
-}
-async function deleteStudentData(familyId,index){
- const ref=db.collection("families").doc(familyId),snap=await ref.get();if(!snap.exists)throw Error("Family not found.");
- const kids=snap.data().children||[],student=kids[index];if(!student)throw Error("Student not found. Refresh and try again.");
- const sid=childId(student,index),studentId=`${familyId}_${sid}`;
- const regs=await db.collection("registrations").where("studentId","==",studentId).get();
- for(const d of regs.docs){const r=d.data();if(r.status==="registered"){const cr=db.collection("classes").doc(r.classId);await db.runTransaction(async tx=>{const c=await tx.get(cr);if(c.exists)tx.update(cr,{enrolledCount:Math.max(0,(c.data().enrolledCount||0)-1)});tx.delete(d.ref);});}else{await d.ref.delete();}}
- kids.splice(index,1);await ref.update({children:kids});await db.collection("studentPrivate").doc(studentId).delete();
- portalNotice("Student and associated registrations deleted.","success");showPage(currentRole==="admin"?"families":"students");
-}
-async function deleteFamilyData(id){
- const ref=db.collection("families").doc(id),snap=await ref.get();if(!snap.exists){showPage("families");return;}
- const family=snap.data(),kids=family.children||[];
- const regs=await db.collection("registrations").where("familyId","==",id).get();
- for(const d of regs.docs){const r=d.data();if(r.status==="registered"){const cr=db.collection("classes").doc(r.classId);await db.runTransaction(async tx=>{const c=await tx.get(cr);if(c.exists)tx.update(cr,{enrolledCount:Math.max(0,(c.data().enrolledCount||0)-1)});tx.delete(d.ref);});}else{await d.ref.delete();}}
- for(let i=0;i<kids.length;i++){const sid=childId(kids[i],i);await db.collection("studentPrivate").doc(`${id}_${sid}`).delete();}
- const agreements=await db.collection("agreements").where("familyId","==",id).get();for(const d of agreements.docs)await d.ref.delete();
- await ref.delete();portalNotice("Family data and associated registrations deleted. The Firebase Authentication login still exists and must be removed separately by an administrator with Firebase Admin access.","success");showPage("families");
+
+
+// ============================================================
+// APPROVE FAMILY
+// ============================================================
+
+async function approveFamily(id) {
+  if (!hasRole("admin")) {
+    portalNotice("Only administrators can approve families.");
+    return;
+  }
+
+  try {
+    if (!portalConfirm("Approve this family?")) return;
+
+    await db.collection("families").doc(id).update({
+      status: "approved",
+      approved: true,
+      approvedAt: SERVER_TIME(),
+      approvedBy: currentUser.uid
+    });
+
+    portalNotice("Family approved.", "success");
+    showPage("families");
+
+  } catch (e) {
+    portalNotice(e.message || "Unable to approve family.");
+  }
 }
 
-async function teachersPage(content){
-  const snap=await db.collection("teachers").get();let html=`<div class="card"><h2>Teachers</h2><p>Create each teacher's sign-in account first under Firebase Authentication → Users. Then add that user's UID below.</p><label>Teacher Authentication UID</label><input id="teacherUid" placeholder="Paste the Firebase Auth UID"><label>Teacher Name</label><input id="teacherName" placeholder="Name"><label>Teacher Email</label><input id="teacherEmail" type="email" placeholder="Email"><button onclick="saveTeacher()">Add / Update Teacher</button><hr>`;
-  snap.forEach(d=>{const t=d.data();html+=`<div class="item"><h3>${escapeHTML(t.name||"Teacher")}</h3><p>${escapeHTML(t.email||"")} · ${t.active?"Active":"Inactive"}</p><p class="small">${escapeHTML(d.id)}</p><button class="light" onclick="toggleTeacher('${d.id}',${t.active===true})">${t.active?"Deactivate":"Activate"}</button></div>`;});
-  content.innerHTML=html+`</div>`;
-}
-async function saveTeacher(){
-  const uid=document.getElementById("teacherUid").value.trim(),name=document.getElementById("teacherName").value.trim(),email=document.getElementById("teacherEmail").value.trim();
-  if(!uid||!name||!email){portalNotice("Enter the UID, name, and email.");return;}
-  await db.collection("teachers").doc(uid).set({name,email,active:true,createdAt:SERVER_TIME(),assignedClasses:[]},{merge:true});showPage("teachers");
-}
-async function toggleTeacher(uid,active){await db.collection("teachers").doc(uid).update({active:!active});showPage("teachers");}
-async function teacherClassesPage(content){
-  const snap=await db.collection("classes").where("teacherUid","==",currentUser.uid).get();let html=`<div class="card"><h2>My Classes</h2>`;
-  snap.forEach(d=>{const c=d.data();html+=`<div class="item"><h3>${escapeHTML(c.name)}</h3><p>${escapeHTML(c.description||"")}</p><p>Enrollment: ${escapeHTML(c.enrolledCount||0)} / ${escapeHTML(c.capacity)}</p></div>`;});
-  content.innerHTML=html+`</div>`;
-}
-async function attendancePage(content){
-  const q=currentRole==="teacher"?db.collection("classes").where("teacherUid","==",currentUser.uid):db.collection("classes");
-  const snap=await q.get();let html=`<div class="card"><h2>Attendance</h2><p>Select a class to view its registered students.</p>`;
-  snap.forEach(d=>{html+=`<div class="item"><h3>${escapeHTML(d.data().name)}</h3><button onclick="openAttendance('${d.id}')">View Class Attendance</button></div>`;});
-  content.innerHTML=html+`</div>`;
-}
-async function openAttendance(classId){
-  const c=await db.collection("classes").doc(classId).get();if(!c.exists)throw new Error("Class not found.");
-  if(currentRole==="teacher"&&c.data().teacherUid!==currentUser.uid)throw new Error("You are not assigned to this class.");
-  const regs=await db.collection("registrations").where("classId","==",classId).where("status","==","registered").get();
-  let html=`<div class="card"><h2>${escapeHTML(c.data().name)} Attendance</h2><label>Meeting Date</label><input type="date" id="attendanceDate">`;
-  regs.forEach(d=>{const r=d.data();html+=`<div class="item"><strong>${escapeHTML(r.studentName)}</strong><select id="attendance-${d.id}"><option value="present">Present</option><option value="absent">Absent</option><option value="excused">Excused</option></select></div>`;});
-  html+=`<button onclick="saveAttendance('${classId}')">Save Attendance</button><button class="light" onclick="showPage('attendance')">Back</button></div>`;setContent(html);
-}
-async function saveAttendance(classId){
-  const date=document.getElementById("attendanceDate").value;if(!date){portalNotice("Select a meeting date.");return;}
-  const cls=await db.collection("classes").doc(classId).get();if(!cls.exists)throw new Error("Class not found.");
-  if(currentRole==="teacher"&&cls.data().teacherUid!==currentUser.uid)throw new Error("You are not assigned to this class.");
-  const regs=await db.collection("registrations").where("classId","==",classId).where("status","==","registered").get(),batch=db.batch();
-  regs.forEach(d=>{const status=document.getElementById("attendance-"+d.id)?.value||"present",ref=db.collection("attendance").doc(`${classId}_${date}_${d.id}`);
-    batch.set(ref,{classId,teacherUid:cls.data().teacherUid||null,registrationId:d.id,studentId:d.data().studentId,studentName:d.data().studentName,date,status,recordedBy:currentUser.uid,recordedAt:SERVER_TIME()},{merge:true});});
-  await batch.commit();portalNotice("Attendance saved.");showPage("attendance");
-}
-async function announcementsPage(content){
-  const snap=await db.collection("announcements").orderBy("createdAt","desc").get();let html=`<div class="card"><h2>Announcements</h2>`;
-  if(currentRole==="admin")html+=`<label>Announcement Title</label><input id="announcementTitle"><label>Message</label><textarea id="announcementBody"></textarea><button onclick="postAnnouncement()">Publish Announcement</button><hr>`;
-  if(snap.empty)html+=`<p>No announcements yet.</p>`;
-  snap.forEach(d=>{const a=d.data();html+=`<div class="item"><h3>${escapeHTML(a.title)}</h3><p>${escapeHTML(a.body)}</p><p class="small">${escapeHTML(fmtDate(a.createdAt))}</p></div>`;});
-  content.innerHTML=html+`</div>`;
-}
-async function postAnnouncement(){
-  const title=document.getElementById("announcementTitle").value.trim(),body=document.getElementById("announcementBody").value.trim();if(!title||!body){portalNotice("Enter a title and message.");return;}
-  await db.collection("announcements").add({title,body,createdAt:SERVER_TIME(),createdBy:currentUser.uid});showPage("announcements");
-}
-async function registrationSettingsPage(content){
-  const ref=db.collection("settings").doc("registration"),s=await ref.get(),x=s.exists?s.data():{};
-  content.innerHTML=`<div class="card"><h2>Registration Settings</h2><p>Set the priority opening for returning families, the general opening for all approved families, and the closing deadline.</p><label><input class="inline" style="width:auto" type="checkbox" id="registrationEnabled" ${x.enabled===true?"checked":""}> Registration enabled</label><label>Returning-family priority opens</label><input id="priorityOpenAt" type="datetime-local" value="${safeDateInput(x.priorityOpenAt)}"><label>General registration opens</label><input id="generalOpenAt" type="datetime-local" value="${safeDateInput(x.generalOpenAt)}"><label>Registration closes</label><input id="closeAt" type="datetime-local" value="${safeDateInput(x.closeAt)}"><button onclick="saveRegistrationSettings()">Save Registration Settings</button><div class="notice">Returning families may register from the priority opening. All approved families may register from the general opening. Registration closes at the deadline.</div></div>`;
-}
-async function saveRegistrationSettings(){
-  const p=timestampFromInput("priorityOpenAt"),g=timestampFromInput("generalOpenAt"),e=timestampFromInput("closeAt");
-  if(!p||!g||!e||p.toDate()>g.toDate()||g.toDate()>e.toDate()){portalNotice("Enter all three dates. Priority opening must be before or equal to general opening, and general opening must be before closing.");return;}
-  await db.collection("settings").doc("registration").set({enabled:document.getElementById("registrationEnabled").checked,priorityOpenAt:p,generalOpenAt:g,closeAt:e,updatedAt:SERVER_TIME(),updatedBy:currentUser.uid},{merge:true});
-  portalNotice("Registration settings saved.");showPage("settings");
+
+// ============================================================
+// MARK OR REMOVE RETURNING FAMILY STATUS
+// ============================================================
+
+async function toggleReturning(id, current) {
+  if (!hasRole("admin")) {
+    portalNotice("Only administrators can change returning-family status.");
+    return;
+  }
+
+  try {
+    await db.collection("families").doc(id).update({
+      returningFamily: !current,
+      updatedAt: SERVER_TIME()
+    });
+
+    portalNotice(
+      !current
+        ? "Family marked as returning."
+        : "Returning-family status removed.",
+      "success"
+    );
+
+    showPage("families");
+
+  } catch (e) {
+    portalNotice(e.message || "Unable to update family.");
+  }
 }
 
+
+// ============================================================
+// EDIT FAMILY
+// Uses an inline form instead of browser prompt dialogs.
+// ============================================================
+
+async function editFamily(id) {
+  if (!hasRole("admin")) return;
+
+  try {
+    const snap = await db.collection("families").doc(id).get();
+
+    if (!snap.exists) {
+      throw new Error("Family not found.");
+    }
+
+    const family = snap.data();
+    const root = document.getElementById("dashboardContent");
+
+    root.innerHTML = `
+      <div class="card">
+        <h2>Edit Family</h2>
+
+        <label>Parent First Name</label>
+        <input
+          id="editFamilyFirst"
+          value="${escapeHTML(family.parentFirstName || "")}"
+        >
+
+        <label>Parent Last Name</label>
+        <input
+          id="editFamilyLast"
+          value="${escapeHTML(family.parentLastName || "")}"
+        >
+
+        <label>Email</label>
+        <input
+          id="editFamilyEmail"
+          type="email"
+          value="${escapeHTML(family.email || "")}"
+        >
+
+        <label>Phone</label>
+        <input
+          id="editFamilyPhone"
+          value="${escapeHTML(family.phone || "")}"
+        >
+
+        <button onclick="saveFamilyEdit('${id}')">
+          Save Changes
+        </button>
+
+        <button class="light" onclick="showPage('families')">
+          Cancel
+        </button>
+      </div>
+    `;
+
+  } catch (e) {
+    portalNotice(e.message || "Unable to open family.");
+  }
+}
+
+
+async function saveFamilyEdit(id) {
+  if (!hasRole("admin")) return;
+
+  try {
+    const firstName = document.getElementById("editFamilyFirst").value.trim();
+    const lastName = document.getElementById("editFamilyLast").value.trim();
+    const email = document.getElementById("editFamilyEmail").value.trim();
+    const phone = document.getElementById("editFamilyPhone").value.trim();
+
+    if (!firstName || !lastName || !email) {
+      portalNotice("Enter the parent's first name, last name, and email.");
+      return;
+    }
+
+    await db.collection("families").doc(id).update({
+      parentFirstName: firstName,
+      parentLastName: lastName,
+      email: email,
+      phone: phone,
+      updatedAt: SERVER_TIME()
+    });
+
+    portalNotice("Family information updated.", "success");
+    showPage("families");
+
+  } catch (e) {
+    portalNotice(e.message || "Unable to save family.");
+  }
+}
+
+
+// ============================================================
+// ADD STUDENT TO FAMILY
+// ============================================================
+
+async function addStudentForFamily(id) {
+  if (!hasRole("admin")) return;
+
+  const root = document.getElementById("dashboardContent");
+
+  root.innerHTML = `
+    <div class="card">
+      <h2>Add Student</h2>
+
+      <label>First Name</label>
+      <input id="newStudentFirst">
+
+      <label>Last Name</label>
+      <input id="newStudentLast">
+
+      <label>Age</label>
+      <input id="newStudentAge" type="number" min="1" max="25">
+
+      <button onclick="saveNewFamilyStudent('${id}')">
+        Add Student
+      </button>
+
+      <button class="light" onclick="showPage('families')">
+        Cancel
+      </button>
+    </div>
+  `;
+}
+
+
+async function saveNewFamilyStudent(id) {
+  if (!hasRole("admin")) return;
+
+  try {
+    const firstName = document.getElementById("newStudentFirst").value.trim();
+    const lastName = document.getElementById("newStudentLast").value.trim();
+    const age = Number(document.getElementById("newStudentAge").value);
+
+    if (
+      !firstName ||
+      !lastName ||
+      !Number.isInteger(age) ||
+      age < 1 ||
+      age > 25
+    ) {
+      portalNotice("Enter a valid first name, last name, and age.");
+      return;
+    }
+
+    const ref = db.collection("families").doc(id);
+    const snap = await ref.get();
+
+    if (!snap.exists) {
+      throw new Error("Family not found.");
+    }
+
+    const children = snap.data().children || [];
+
+    children.push({
+      childId: `c_${Date.now()}`,
+      firstName: firstName,
+      lastName: lastName,
+      age: age
+    });
+
+    await ref.update({
+      children: children,
+      updatedAt: SERVER_TIME()
+    });
+
+    portalNotice("Student added.", "success");
+    showPage("families");
+
+  } catch (e) {
+    portalNotice(e.message || "Unable to add student.");
+  }
+}
+
+
+// ============================================================
+// EDIT FAMILY STUDENT
+// ============================================================
+
+async function editFamilyStudent(id, index) {
+  if (!hasRole("admin")) return;
+
+  try {
+    const snap = await db.collection("families").doc(id).get();
+
+    if (!snap.exists) {
+      throw new Error("Family not found.");
+    }
+
+    const children = snap.data().children || [];
+    const child = children[index];
+
+    if (!child) {
+      throw new Error("Student not found.");
+    }
+
+    document.getElementById("dashboardContent").innerHTML = `
+      <div class="card">
+        <h2>Edit Student</h2>
+
+        <label>First Name</label>
+        <input
+          id="editStudentFirst"
+          value="${escapeHTML(child.firstName || "")}"
+        >
+
+        <label>Last Name</label>
+        <input
+          id="editStudentLast"
+          value="${escapeHTML(child.lastName || "")}"
+        >
+
+        <label>Age</label>
+        <input
+          id="editStudentAge"
+          type="number"
+          min="1"
+          max="25"
+          value="${escapeHTML(child.age || "")}"
+        >
+
+        <button onclick="saveFamilyStudentEdit('${id}',${index})">
+          Save Changes
+        </button>
+
+        <button class="light" onclick="showPage('families')">
+          Cancel
+        </button>
+      </div>
+    `;
+
+  } catch (e) {
+    portalNotice(e.message || "Unable to edit student.");
+  }
+}
+
+
+async function saveFamilyStudentEdit(id, index) {
+  if (!hasRole("admin")) return;
+
+  try {
+    const firstName = document.getElementById("editStudentFirst").value.trim();
+    const lastName = document.getElementById("editStudentLast").value.trim();
+    const age = Number(document.getElementById("editStudentAge").value);
+
+    if (
+      !firstName ||
+      !lastName ||
+      !Number.isInteger(age) ||
+      age < 1 ||
+      age > 25
+    ) {
+      portalNotice("Enter a valid name and age.");
+      return;
+    }
+
+    const ref = db.collection("families").doc(id);
+    const snap = await ref.get();
+
+    if (!snap.exists) {
+      throw new Error("Family not found.");
+    }
+
+    const children = snap.data().children || [];
+
+    if (!children[index]) {
+      throw new Error("Student not found.");
+    }
+
+    children[index] = {
+      ...children[index],
+      firstName: firstName,
+      lastName: lastName,
+      age: age
+    };
+
+    await ref.update({
+      children: children,
+      updatedAt: SERVER_TIME()
+    });
+
+    portalNotice("Student information updated.", "success");
+    showPage("families");
+
+  } catch (e) {
+    portalNotice(e.message || "Unable to update student.");
+  }
+}
+
+
+// ============================================================
+// DELETE CONFIRMATION SCREENS
+// ============================================================
+
+function confirmDeleteFamily(id, label) {
+  if (!hasRole("admin")) return;
+
+  const root = document.getElementById("dashboardContent");
+
+  root.innerHTML = `
+    <div class="card">
+      <h2>Delete Family</h2>
+
+      <div class="notice error">
+        <strong>
+          Are you sure you want to delete
+          ${escapeHTML(label || "this family")}?
+        </strong>
+
+        <p>
+          This permanently removes the family record, its student records,
+          private student information, registrations, and semester conduct
+          agreements.
+        </p>
+
+        <p>
+          This cannot be undone.
+        </p>
+
+        <p>
+          The family's Firebase Authentication login is NOT deleted by
+          this portal. That requires a secure Firebase Admin or Cloud Function.
+        </p>
+      </div>
+
+      <button
+        class="danger"
+        onclick="deleteFamilyData('${id}')"
+      >
+        Yes, Delete Family Data
+      </button>
+
+      <button
+        class="light"
+        onclick="showPage('families')"
+      >
+        Cancel
+      </button>
+    </div>
+  `;
+}
+
+
+function confirmDeleteStudent(familyId, index, label) {
+  if (!hasRole("admin")) return;
+
+  const root = document.getElementById("dashboardContent");
+
+  root.innerHTML = `
+    <div class="card">
+      <h2>Delete Student</h2>
+
+      <div class="notice error">
+        <strong>
+          Are you sure you want to delete
+          ${escapeHTML(label || "this student")}?
+        </strong>
+
+        <p>
+          This removes the student from the family, deletes their private
+          student information, and cancels their class registrations.
+        </p>
+
+        <p>This cannot be undone.</p>
+      </div>
+
+      <button
+        class="danger"
+        onclick="deleteStudentData('${familyId}',${Number(index)})"
+      >
+        Yes, Delete Student
+      </button>
+
+      <button
+        class="light"
+        onclick="showPage('families')"
+      >
+        Cancel
+      </button>
+    </div>
+  `;
+}
+
+
+// ============================================================
+// DELETE STUDENT DATA
+// ============================================================
+
+async function deleteStudentData(familyId, index) {
+  if (!hasRole("admin")) return;
+
+  try {
+    const familyRef = db.collection("families").doc(familyId);
+    const familySnap = await familyRef.get();
+
+    if (!familySnap.exists) {
+      throw new Error("Family not found.");
+    }
+
+    const children = familySnap.data().children || [];
+    const student = children[index];
+
+    if (!student) {
+      throw new Error("Student not found. Refresh and try again.");
+    }
+
+    const sid = childId(student, index);
+    const studentId = `${familyId}_${sid}`;
+
+    const registrationsSnap = await db.collection("registrations")
+      .where("studentId", "==", studentId)
+      .get();
+
+    for (const registrationDoc of registrationsSnap.docs) {
+      const registrationRef = registrationDoc.ref;
+
+      await db.runTransaction(async tx => {
+        const registrationSnap = await tx.get(registrationRef);
+
+        if (!registrationSnap.exists) return;
+
+        const registration = registrationSnap.data();
+
+        if (registration.status === "registered") {
+          const classRef = db.collection("classes").doc(registration.classId);
+          const classSnap = await tx.get(classRef);
+
+          if (classSnap.exists) {
+            const count = Number(classSnap.data().enrolledCount || 0);
+
+            tx.update(classRef, {
+              enrolledCount: Math.max(0, count - 1)
+            });
+          }
+        }
+
+        tx.delete(registrationRef);
+      });
+    }
+
+    children.splice(index, 1);
+
+    await familyRef.update({
+      children: children,
+      updatedAt: SERVER_TIME()
+    });
+
+    await db.collection("studentPrivate").doc(studentId).delete();
+
+    portalNotice("Student and associated registrations deleted.", "success");
+    showPage("families");
+
+  } catch (e) {
+    console.error("deleteStudentData error:", e);
+    portalNotice(e.message || "Unable to delete student.");
+  }
+}
+
+
+// ============================================================
+// DELETE FAMILY DATA
+// ============================================================
+
+async function deleteFamilyData(id) {
+  if (!hasRole("admin")) return;
+
+  try {
+    const familyRef = db.collection("families").doc(id);
+    const familySnap = await familyRef.get();
+
+    if (!familySnap.exists) {
+      showPage("families");
+      return;
+    }
+
+    const family = familySnap.data();
+    const children = family.children || [];
+
+    const registrationsSnap = await db.collection("registrations")
+      .where("familyId", "==", id)
+      .get();
+
+    for (const registrationDoc of registrationsSnap.docs) {
+      const registrationRef = registrationDoc.ref;
+
+      await db.runTransaction(async tx => {
+        const registrationSnap = await tx.get(registrationRef);
+
+        if (!registrationSnap.exists) return;
+
+        const registration = registrationSnap.data();
+
+        if (registration.status === "registered") {
+          const classRef = db.collection("classes").doc(registration.classId);
+          const classSnap = await tx.get(classRef);
+
+          if (classSnap.exists) {
+            const count = Number(classSnap.data().enrolledCount || 0);
+
+            tx.update(classRef, {
+              enrolledCount: Math.max(0, count - 1)
+            });
+          }
+        }
+
+        tx.delete(registrationRef);
+      });
+    }
+
+    // Remove private student information.
+    for (let i = 0; i < children.length; i++) {
+      const sid = childId(children[i], i);
+      const studentId = `${id}_${sid}`;
+
+      await db.collection("studentPrivate").doc(studentId).delete();
+    }
+
+    // Remove family conduct agreements.
+    const agreementsSnap = await db.collection("agreements")
+      .where("familyId", "==", id)
+      .get();
+
+    for (const doc of agreementsSnap.docs) {
+      await doc.ref.delete();
+    }
+
+    // Remove the teacher record too, if this family also had a teacher role.
+    await db.collection("teachers").doc(id).delete();
+
+    // Finally remove the family record.
+    await familyRef.delete();
+
+    portalNotice(
+      "Family data and associated registrations deleted. The Firebase Authentication login still exists and must be removed separately by an administrator with Firebase Admin access.",
+      "success"
+    );
+
+    showPage("families");
+
+  } catch (e) {
+    console.error("deleteFamilyData error:", e);
+    portalNotice(e.message || "Unable to delete family.");
+  }
+}
+
+
+// ============================================================
+// TEACHER MANAGEMENT
+// ============================================================
+
+async function teachersPage(content) {
+  if (!hasRole("admin")) {
+    content.innerHTML = `
+      <div class="card">
+        <h2>Access Denied</h2>
+        <p>Only administrators can manage teachers.</p>
+      </div>
+    `;
+    return;
+  }
+
+  try {
+    const snap = await db.collection("teachers").get();
+
+    let html = `
+      <div class="card">
+        <h2>Teachers</h2>
+
+        <p>
+          Create each teacher's sign-in account first under
+          Firebase Authentication → Users. Then add that user's UID below.
+        </p>
+
+        <label>Teacher Authentication UID</label>
+        <input
+          id="teacherUid"
+          placeholder="Paste the Firebase Auth UID"
+        >
+
+        <label>Teacher Name</label>
+        <input
+          id="teacherName"
+          placeholder="Name"
+        >
+
+        <label>Teacher Email</label>
+        <input
+          id="teacherEmail"
+          type="email"
+          placeholder="Email"
+        >
+
+        <button onclick="saveTeacher()">
+          Add / Update Teacher
+        </button>
+
+        <hr>
+    `;
+
+    snap.forEach(doc => {
+      const teacher = doc.data();
+
+      html += `
+        <div class="item">
+          <h3>${escapeHTML(teacher.name || "Teacher")}</h3>
+
+          <p>
+            ${escapeHTML(teacher.email || "")}
+            ·
+            ${teacher.active === true ? "Active" : "Inactive"}
+          </p>
+
+          <p class="small">${escapeHTML(doc.id)}</p>
+
+          <button
+            class="light"
+            onclick="toggleTeacher('${doc.id}',${teacher.active === true})"
+          >
+            ${teacher.active === true ? "Deactivate" : "Activate"}
+          </button>
+        </div>
+      `;
+    });
+
+    content.innerHTML = html + "</div>";
+
+  } catch (e) {
+    portalNotice(e.message || "Unable to load teachers.");
+  }
+}
+
+
+async function saveTeacher() {
+  if (!hasRole("admin")) return;
+
+  try {
+    const uid = document.getElementById("teacherUid").value.trim();
+    const name = document.getElementById("teacherName").value.trim();
+    const email = document.getElementById("teacherEmail").value.trim();
+
+    if (!uid || !name || !email) {
+      portalNotice("Enter the UID, name, and email.");
+      return;
+    }
+
+    const ref = db.collection("teachers").doc(uid);
+    const existing = await ref.get();
+
+    const oldData = existing.exists ? existing.data() : {};
+
+    await ref.set({
+      uid: uid,
+      name: name,
+      email: email,
+      active: true,
+      assignedClasses: oldData.assignedClasses || [],
+      updatedAt: SERVER_TIME()
+    }, { merge: true });
+
+    portalNotice("Teacher saved.", "success");
+    showPage("teachers");
+
+  } catch (e) {
+    portalNotice(e.message || "Unable to save teacher.");
+  }
+}
+
+
+async function toggleTeacher(uid, active) {
+  if (!hasRole("admin")) return;
+
+  try {
+    await db.collection("teachers").doc(uid).set({
+      active: !active,
+      updatedAt: SERVER_TIME()
+    }, { merge: true });
+
+    portalNotice(
+      !active ? "Teacher activated." : "Teacher deactivated.",
+      "success"
+    );
+
+    showPage("teachers");
+
+  } catch (e) {
+    portalNotice(e.message || "Unable to update teacher.");
+  }
+}
+
+
+// ============================================================
+// TEACHER'S ASSIGNED CLASSES
+// ============================================================
+
+async function teacherClassesPage(content) {
+  if (!hasRole("teacher") && !hasRole("admin")) {
+    content.innerHTML = `
+      <div class="card">
+        <h2>Access Denied</h2>
+      </div>
+    `;
+    return;
+  }
+
+  try {
+    let query = db.collection("classes");
+
+    if (!hasRole("admin")) {
+      query = query.where("teacherUid", "==", currentUser.uid);
+    }
+
+    const snap = await query.get();
+
+    let html = `
+      <div class="card">
+        <h2>My Classes</h2>
+    `;
+
+    if (snap.empty) {
+      html += "<p>No assigned classes found.</p>";
+    }
+
+    snap.forEach(doc => {
+      const c = doc.data();
+
+      html += `
+        <div class="item">
+          <h3>${escapeHTML(c.name || "Class")}</h3>
+
+          <p>${escapeHTML(c.description || "")}</p>
+
+          <p>
+            Enrollment:
+            ${escapeHTML(c.enrolledCount || 0)}
+            /
+            ${escapeHTML(c.capacity || 0)}
+          </p>
+        </div>
+      `;
+    });
+
+    content.innerHTML = html + "</div>";
+
+  } catch (e) {
+    portalNotice(e.message || "Unable to load assigned classes.");
+  }
+}
+
+
+// ============================================================
+// ATTENDANCE
+// ============================================================
+
+async function attendancePage(content) {
+  if (!hasRole("admin") && !hasRole("teacher")) {
+    content.innerHTML = `
+      <div class="card">
+        <h2>Access Denied</h2>
+      </div>
+    `;
+    return;
+  }
+
+  try {
+    let query = db.collection("classes");
+
+    if (!hasRole("admin")) {
+      query = query.where("teacherUid", "==", currentUser.uid);
+    }
+
+    const snap = await query.get();
+
+    let html = `
+      <div class="card">
+        <h2>Attendance</h2>
+        <p>Select a class to view its registered students.</p>
+    `;
+
+    if (snap.empty) {
+      html += "<p>No classes found.</p>";
+    }
+
+    snap.forEach(doc => {
+      const c = doc.data();
+
+      html += `
+        <div class="item">
+          <h3>${escapeHTML(c.name || "Class")}</h3>
+
+          <button onclick="openAttendance('${doc.id}')">
+            View Class Attendance
+          </button>
+        </div>
+      `;
+    });
+
+    content.innerHTML = html + "</div>";
+
+  } catch (e) {
+    portalNotice(e.message || "Unable to load attendance.");
+  }
+}
+
+
+async function openAttendance(classId) {
+  if (!hasRole("admin") && !hasRole("teacher")) {
+    portalNotice("You do not have permission to view attendance.");
+    return;
+  }
+
+  try {
+    const classSnap = await db.collection("classes").doc(classId).get();
+
+    if (!classSnap.exists) {
+      throw new Error("Class not found.");
+    }
+
+    const classData = classSnap.data();
+
+    if (
+      !hasRole("admin") &&
+      classData.teacherUid !== currentUser.uid
+    ) {
+      throw new Error("You are not assigned to this class.");
+    }
+
+    const registrationsSnap = await db.collection("registrations")
+      .where("classId", "==", classId)
+      .where("status", "==", "registered")
+      .get();
+
+    let html = `
+      <div class="card">
+        <h2>${escapeHTML(classData.name)} Attendance</h2>
+
+        <label>Meeting Date</label>
+        <input type="date" id="attendanceDate">
+    `;
+
+    registrationsSnap.forEach(doc => {
+      const registration = doc.data();
+
+      html += `
+        <div class="item">
+          <strong>${escapeHTML(registration.studentName || "Student")}</strong>
+
+          <select id="attendance-${doc.id}">
+            <option value="present">Present</option>
+            <option value="absent">Absent</option>
+            <option value="excused">Excused</option>
+          </select>
+        </div>
+      `;
+    });
+
+    html += `
+        <button onclick="saveAttendance('${classId}')">
+          Save Attendance
+        </button>
+
+        <button
+          class="light"
+          onclick="showPage('attendance')"
+        >
+          Back
+        </button>
+      </div>
+    `;
+
+    setContent(html);
+
+  } catch (e) {
+    portalNotice(e.message || "Unable to open attendance.");
+  }
+}
+
+
+async function saveAttendance(classId) {
+  if (!hasRole("admin") && !hasRole("teacher")) {
+    portalNotice("You do not have permission to save attendance.");
+    return;
+  }
+
+  try {
+    const date = document.getElementById("attendanceDate").value;
+
+    if (!date) {
+      portalNotice("Select a meeting date.");
+      return;
+    }
+
+    const classSnap = await db.collection("classes").doc(classId).get();
+
+    if (!classSnap.exists) {
+      throw new Error("Class not found.");
+    }
+
+    const classData = classSnap.data();
+
+    if (
+      !hasRole("admin") &&
+      classData.teacherUid !== currentUser.uid
+    ) {
+      throw new Error("You are not assigned to this class.");
+    }
+
+    const registrationsSnap = await db.collection("registrations")
+      .where("classId", "==", classId)
+      .where("status", "==", "registered")
+      .get();
+
+    const batch = db.batch();
+
+    registrationsSnap.forEach(doc => {
+      const registration = doc.data();
+
+      const status =
+        document.getElementById("attendance-" + doc.id)?.value || "present";
+
+      const attendanceRef = db.collection("attendance")
+        .doc(`${classId}_${date}_${doc.id}`);
+
+      batch.set(attendanceRef, {
+        classId: classId,
+        teacherUid: classData.teacherUid || null,
+        registrationId: doc.id,
+        studentId: registration.studentId || null,
+        studentName: registration.studentName || "",
+        date: date,
+        status: status,
+        recordedBy: currentUser.uid,
+        recordedAt: SERVER_TIME()
+      }, { merge: true });
+    });
+
+    await batch.commit();
+
+    portalNotice("Attendance saved.", "success");
+    showPage("attendance");
+
+  } catch (e) {
+    portalNotice(e.message || "Unable to save attendance.");
+  }
+}
+
+
+// ============================================================
+// ANNOUNCEMENTS
+// ============================================================
+
+async function announcementsPage(content) {
+  try {
+    const snap = await db.collection("announcements")
+      .orderBy("createdAt", "desc")
+      .get();
+
+    let html = `
+      <div class="card">
+        <h2>Announcements</h2>
+    `;
+
+    if (hasRole("admin")) {
+      html += `
+        <label>Announcement Title</label>
+        <input id="announcementTitle">
+
+        <label>Message</label>
+        <textarea id="announcementBody"></textarea>
+
+        <button onclick="postAnnouncement()">
+          Publish Announcement
+        </button>
+
+        <hr>
+      `;
+    }
+
+    if (snap.empty) {
+      html += "<p>No announcements yet.</p>";
+    }
+
+    snap.forEach(doc => {
+      const announcement = doc.data();
+
+      html += `
+        <div class="item">
+          <h3>${escapeHTML(announcement.title || "")}</h3>
+
+          <p>${escapeHTML(announcement.body || "")}</p>
+
+          <p class="small">
+            ${escapeHTML(fmtDate(announcement.createdAt))}
+          </p>
+        </div>
+      `;
+    });
+
+    content.innerHTML = html + "</div>";
+
+  } catch (e) {
+    portalNotice(e.message || "Unable to load announcements.");
+  }
+}
+
+
+async function postAnnouncement() {
+  if (!hasRole("admin")) {
+    portalNotice("Only administrators can publish announcements.");
+    return;
+  }
+
+  try {
+    const title = document.getElementById("announcementTitle").value.trim();
+    const body = document.getElementById("announcementBody").value.trim();
+
+    if (!title || !body) {
+      portalNotice("Enter a title and message.");
+      return;
+    }
+
+    await db.collection("announcements").add({
+      title: title,
+      body: body,
+      createdAt: SERVER_TIME(),
+      createdBy: currentUser.uid
+    });
+
+    portalNotice("Announcement published.", "success");
+    showPage("announcements");
+
+  } catch (e) {
+    portalNotice(e.message || "Unable to publish announcement.");
+  }
+}
+
+
+// ============================================================
+// REGISTRATION SETTINGS
+// ============================================================
+
+async function registrationSettingsPage(content) {
+  if (!hasRole("admin")) {
+    content.innerHTML = `
+      <div class="card">
+        <h2>Access Denied</h2>
+        <p>Only administrators can change registration settings.</p>
+      </div>
+    `;
+    return;
+  }
+
+  try {
+    const ref = db.collection("settings").doc("registration");
+    const snap = await ref.get();
+    const settings = snap.exists ? snap.data() : {};
+
+    content.innerHTML = `
+      <div class="card">
+        <h2>Registration Settings</h2>
+
+        <p>
+          Set the priority opening for returning families, the general
+          opening for all approved families, and the closing deadline.
+        </p>
+
+        <label>
+          <input
+            class="inline"
+            style="width:auto"
+            type="checkbox"
+            id="registrationEnabled"
+            ${settings.enabled === true ? "checked" : ""}
+          >
+          Registration enabled
+        </label>
+
+        <label>Returning-family priority opens</label>
+        <input
+          id="priorityOpenAt"
+          type="datetime-local"
+          value="${safeDateInput(settings.priorityOpenAt)}"
+        >
+
+        <label>General registration opens</label>
+        <input
+          id="generalOpenAt"
+          type="datetime-local"
+          value="${safeDateInput(settings.generalOpenAt)}"
+        >
+
+        <label>Registration closes</label>
+        <input
+          id="closeAt"
+          type="datetime-local"
+          value="${safeDateInput(settings.closeAt)}"
+        >
+
+        <button onclick="saveRegistrationSettings()">
+          Save Registration Settings
+        </button>
+
+        <div class="notice">
+          Returning families may register from the priority opening.
+          All approved families may register from the general opening.
+          Registration closes at the deadline.
+        </div>
+      </div>
+    `;
+
+  } catch (e) {
+    portalNotice(e.message || "Unable to load registration settings.");
+  }
+}
+
+
+async function saveRegistrationSettings() {
+  if (!hasRole("admin")) {
+    portalNotice("Only administrators can change registration settings.");
+    return;
+  }
+
+  try {
+    const priority = timestampFromInput("priorityOpenAt");
+    const general = timestampFromInput("generalOpenAt");
+    const closing = timestampFromInput("closeAt");
+
+    if (!priority || !general || !closing) {
+      portalNotice("Enter all three registration dates.");
+      return;
+    }
+
+    if (
+      priority.toDate() > general.toDate() ||
+      general.toDate() > closing.toDate()
+    ) {
+      portalNotice(
+        "Priority opening must be before or equal to general opening, and general opening must be before closing."
+      );
+      return;
+    }
+
+    await db.collection("settings").doc("registration").set({
+      enabled: document.getElementById("registrationEnabled").checked,
+      priorityOpenAt: priority,
+      generalOpenAt: general,
+      closeAt: closing,
+      updatedAt: SERVER_TIME(),
+      updatedBy: currentUser.uid
+    }, { merge: true });
+
+    portalNotice("Registration settings saved.", "success");
+    showPage("settings");
+
+  } catch (e) {
+    portalNotice(e.message || "Unable to save registration settings.");
+  }
+}
 /* ===== ANCHOR + ASPEN PORTAL ENHANCEMENTS ===== */
 function showDashboard(){
  const nav=document.getElementById("navigation");
