@@ -252,7 +252,61 @@ async function loadUserRole(){
     }
 
     if(currentRoles.length){
-      showDashboard();
+    function showDashboard(){
+  const nav=document.getElementById("navigation");
+  const links=[];
+
+  links.push(
+    `<button onclick="showPage('home')">Home</button>`
+  );
+
+  if(hasRole("family")){
+    links.push(
+      `<button onclick="showPage('profile')">Family Profile</button>`,
+      `<button onclick="showPage('students')">My Students</button>`,
+      `<button onclick="showPage('classes')">Classes</button>`,
+      `<button onclick="showPage('registrations')">My Registrations</button>`
+    );
+  }
+
+  if(hasRole("teacher")){
+    links.push(
+      `<button onclick="showPage('myclasses')">My Classes</button>`,
+      `<button onclick="showPage('attendance')">Attendance</button>`,
+      `<button onclick="showPage('registrations')">Class Registrations</button>`
+    );
+  }
+
+  if(hasRole("admin")){
+    links.push(
+      `<button onclick="showPage('families')">Families</button>`,
+      `<button onclick="showPage('classes')">Classes</button>`,
+      `<button onclick="showPage('registrations')">Registrations</button>`,
+      `<button onclick="showPage('teachers')">Teachers & Roles</button>`,
+      `<button onclick="showPage('attendance')">Attendance</button>`,
+      `<button onclick="showPage('settings')">Registration Settings</button>`
+    );
+  }
+
+  links.push(
+    `<button onclick="showPage('announcements')">Announcements</button>`
+  );
+
+  nav.innerHTML=links.join("");
+
+  const titles=[];
+
+  if(hasRole("family"))titles.push("Family");
+  if(hasRole("teacher"))titles.push("Teacher");
+  if(hasRole("admin"))titles.push("Administrator");
+
+  document.getElementById("dashboardTitle").textContent=
+    titles.length===1
+      ? titles[0]+" Dashboard"
+      : "Combined Dashboard";
+
+  showPage("home");
+}
       return;
     }
 
