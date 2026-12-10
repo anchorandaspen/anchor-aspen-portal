@@ -1,199 +1,3 @@
-<!DOCTYPE html>
-<html lang="en"> 
-<head>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚓</text></svg>"> 
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Anchor + Aspen | Family Portal</title>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=Lato:wght@300;400;700&display=swap" rel="stylesheet">
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<style>
-:root{--green:#254D3B;--dark:#193629;--gold:#D5AA53;--cream:#FAF8F1;--white:#fff;--text:#34443A;--muted:#788277;--border:#E6E1D5}
-*{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--text);font-family:Lato,sans-serif}
-header{background:var(--green);color:white;padding:22px;text-align:center;border-bottom:4px solid var(--gold)}
-header h1{font:600 38px 'Cormorant Garamond',serif;margin:0}header p{margin:5px 0 0;color:#EAD9B4;letter-spacing:2px;font-size:11px;text-transform:uppercase}
-main{max-width:1100px;margin:30px auto;padding:0 16px 50px}h2,h3{font-family:'Cormorant Garamond',serif;color:var(--green)}h2{font-size:32px}h3{font-size:24px}
-.card{background:white;border:1px solid var(--border);border-radius:10px;padding:24px;margin-bottom:20px;box-shadow:0 3px 12px #1e32230a}
-.welcome{text-align:center;padding:35px 20px}.welcome h2{font-size:42px;margin-bottom:5px}.welcome p{max-width:680px;margin:10px auto;line-height:1.7}
-input,select,textarea{display:block;width:100%;padding:12px;margin:9px 0 16px;border:1px solid var(--border);border-radius:6px;font:inherit;background:white;color:var(--text)}
-label{font-size:13px;font-weight:bold;color:var(--green)}button{background:var(--green);color:white;border:0;padding:12px 20px;border-radius:6px;cursor:pointer;font:inherit;margin:4px}button:hover{background:var(--dark)}button.gold{background:var(--gold);color:var(--dark)}button.light{background:#EDE9DD;color:var(--green)}button.danger{background:#9A4545}
-nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:20px}nav button{width:100%;min-width:0;margin:0;white-space:normal}
-.hidden{display:none!important}.notice{padding:13px;background:#F3F0E5;border-left:4px solid var(--gold);margin:15px 0;line-height:1.5}.success{background:#E9F2E9;border-color:#54865B}.error{background:#F8EAEA;border-color:#A34D4D}
-.item{border-bottom:1px solid var(--border);padding:15px 0}.item:last-child{border-bottom:0}.item h3{margin:0 0 5px}.small{color:var(--muted);font-size:13px}
-footer{text-align:center;padding:25px;color:var(--muted);font-size:12px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:15px}.stat{background:#F5F2E9;padding:18px;border-radius:8px}.stat strong{display:block;font:28px 'Cormorant Garamond',serif;color:var(--green)}
-fieldset{border:1px solid var(--border);border-radius:7px;padding:12px;margin:12px 0 18px}legend{font-weight:bold;color:var(--green)}.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;align-items:end}.row>*{min-width:0}hr{border:0;border-top:1px solid var(--border);margin:22px 0}.inline{display:inline-block;width:auto}.muted{color:var(--muted)}.pill{display:inline-block;padding:4px 9px;border-radius:20px;background:#eee9dc;font-size:12px}
-@media(max-width:600px){header h1{font-size:32px}.card{padding:18px}.welcome h2{font-size:34px}}
-</style>
-</head>
-<body>
-<header><h1>⚓ Anchor + Aspen</h1><p>Anchored in Christ Through Changing Seasons</p></header>
-<main>
-<section id="loginScreen">
-  <div class="card welcome">
-    <h2>Welcome to Our Family Portal</h2>
-    <p>Anchor + Aspen is a Christ-centered homeschool community built around meaningful relationships, hands-on learning, shared experiences, and affordable enrichment opportunities.</p>
-    <p>This private portal helps our families, teachers, and administrators stay connected and organized throughout the semester.</p>
-  </div>
-  <div class="card" style="max-width:540px;margin:auto">
-    <h2>Family &amp; Teacher Login</h2><div id="loginMessage"></div>
-    <label>Email Address</label><input id="email" type="email" autocomplete="username" placeholder="Email address">
-    <label>Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Password">
-    <button onclick="login()">Log In</button><button type="button" class="light" onclick="sendPasswordReset()">Forgot password?</button><button class="light" onclick="openSignupForm()">Create Family Account</button>
-    <p class="small">Teachers and administrators should use their assigned accounts.</p>
-  </div>
-  <section id="signupForm" class="card hidden" style="max-width:720px;margin:20px auto">
-    <h2>Create Your Family Account</h2>
-    <p class="small">Enter your parent information and add each child who will participate in Anchor + Aspen.</p>
-    <div id="signupMessage"></div>
-    <div class="row">
-      <div><label for="signupParentFirst">Parent First Name</label><input id="signupParentFirst" autocomplete="given-name" required></div>
-      <div><label for="signupParentLast">Parent Last Name</label><input id="signupParentLast" autocomplete="family-name" required></div>
-    </div>
-    <label for="signupPhone">Phone Number</label><input id="signupPhone" type="tel" autocomplete="tel" required>
-    <h3>Children</h3>
-    <div id="signupChildren"></div>
-    <button type="button" class="light" onclick="addSignupChild()">+ Add Another Child</button>
-    <hr>
-    <button type="button" onclick="submitFamilyAccount()">Create Family Account</button>
-    <button type="button" class="light" onclick="closeSignupForm()">Cancel</button>
-  </section>
-</section>
-<section id="appScreen" class="hidden">
-  <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
-    <div><h2 id="dashboardTitle">Dashboard</h2><p class="small" id="userEmail"></p></div><button class="light" onclick="logout()">Log Out</button>
-  </div></div>
-  <nav id="navigation"></nav><div id="dashboardContent"></div>
-</section>
-</main>
-<footer>Anchor + Aspen Homeschool Co-op<br>A community of learning, faith, and friendship.</footer>
-<script>
-const firebaseConfig = {
-  apiKey: "AIzaSyD7yk5w4Pyptm1XP_L0YdpGnGyP8A9TUgs",
-  authDomain: "anchor-and-aspen-family-portal.firebaseapp.com",
-  projectId: "anchor-and-aspen-family-portal",
-  storageBucket: "anchor-and-aspen-family-portal.firebasestorage.app",
-  messagingSenderId: "814108956506",
-  appId: "1:814108956506:web:a32187df9f0b419e31c563"
-};
-firebase.initializeApp(firebaseConfig);
-const auth=firebase.auth(), db=firebase.firestore();
-const SERVER_TIME=firebase.firestore.FieldValue.serverTimestamp;
-let currentUser=null;
-let currentRole=null;
-let currentRoles=[];
-let currentFamily=null;
-let currentPage="home";
-
-function hasRole(role){
-  return currentRoles.includes(role);
-}
-
-function isFamilyEnabled(family){
-  return family && family.familyAccess !== false;
-}
-
-function escapeHTML(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
-function showMessage(id,msg,type=""){const el=document.getElementById(id);if(el)el.innerHTML=`<div class="notice ${type}">${escapeHTML(msg)}</div>`;}
-function setContent(html){document.getElementById("dashboardContent").innerHTML=html;}
-function safeDateInput(value){if(!value)return "";const d=value.toDate?value.toDate():new Date(value);const local=new Date(d.getTime()-d.getTimezoneOffset()*60000);return local.toISOString().slice(0,16);}
-function timestampFromInput(id){const v=document.getElementById(id).value;return v?firebase.firestore.Timestamp.fromDate(new Date(v)):null;}
-function fmtDate(v){if(!v)return "Not set";const d=v.toDate?v.toDate():new Date(v);return d.toLocaleString();}
-function childId(child,index){return child.childId||`child_${index}`;}
-function childLabel(c){return `${c.firstName||""} ${c.lastName||""}`.trim();}
-function ageFromDob(dob){if(!dob)return null;const b=new Date(dob+"T00:00:00"),n=new Date();let a=n.getFullYear()-b.getFullYear();if(n.getMonth()<b.getMonth()||(n.getMonth()===b.getMonth()&&n.getDate()<b.getDate()))a--;return a;}
-function currentSemester(){const d=new Date(),m=d.getMonth(),y=d.getFullYear();if(m>=9)return `${y+1}-spring`;if(m<5)return `${y}-spring`;return `${y}-fall`;}
-function isApproved(f){return f&&(f.approved===true||f.status==="approved");}
-
-async function login(){
-  const email=document.getElementById("email").value.trim(),password=document.getElementById("password").value;
-  if(!email||!password){showMessage("loginMessage","Enter your email address and password.","error");return;}
-  try{await auth.signInWithEmailAndPassword(email,password);}
-  catch(e){showMessage("loginMessage",friendlyAuthError(e),"error");}
-}
-async function sendPasswordReset(){
-  const email=document.getElementById("email").value.trim();
-  if(!email){showMessage("loginMessage","Enter your email address above first, then select Forgot password?","error");return;}
-  try{await auth.sendPasswordResetEmail(email);showMessage("loginMessage","If an account exists for that email, Firebase has sent a password-reset email. Check your inbox and spam folder.","success");}
-  catch(e){showMessage("loginMessage",friendlyAuthError(e),"error");}
-}
-function friendlyAuthError(e){
-  const messages={"auth/invalid-email":"Enter a valid email address.","auth/user-not-found":"No login was found for that email address.","auth/too-many-requests":"Too many attempts. Please wait a while and try again.","auth/network-request-failed":"Network error. Check your connection and try again."};
-  return messages[e.code]||e.message||"Something went wrong. Please try again.";
-}
-function openSignupForm(){
-  const form=document.getElementById("signupForm");
-  form.classList.remove("hidden");
-  document.getElementById("signupMessage").innerHTML="";
-  if(!document.getElementById("signupChildren").children.length)addSignupChild();
-  form.scrollIntoView({behavior:"smooth",block:"start"});
-}
-function closeSignupForm(){document.getElementById("signupForm").classList.add("hidden");if(currentUser&&!currentRole){auth.signOut();}}
-function addSignupChild(){
-  const wrap=document.createElement("div");
-  wrap.className="card";
-  wrap.style.cssText="padding:15px;margin:12px 0;background:#FAF8F1";
-  wrap.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><strong>Child <span class="child-number"></span></strong><button type="button" class="danger" onclick="this.closest('.card').remove();renumberSignupChildren()">Remove</button></div>
-    <div class="row"><div><label>First Name</label><input class="child-first" autocomplete="given-name" required></div><div><label>Last Name</label><input class="child-last" autocomplete="family-name" required></div></div>
-    <label>Age</label><input class="child-age" type="number" min="1" max="25" step="1" required placeholder="Age">
-  `;
-  document.getElementById("signupChildren").appendChild(wrap);
-  renumberSignupChildren();
-}
-function renumberSignupChildren(){document.querySelectorAll("#signupChildren .child-number").forEach((el,i)=>el.textContent=String(i+1));}
-async function submitFamilyAccount(){
-  const email=(currentUser?.email||document.getElementById("email").value).trim(),password=document.getElementById("password").value;
-  const parentFirstName=document.getElementById("signupParentFirst").value.trim();
-  const parentLastName=document.getElementById("signupParentLast").value.trim();
-  const phone=document.getElementById("signupPhone").value.trim();
-  const childRows=[...document.querySelectorAll("#signupChildren .card")];
-  if(!email||(!currentUser&&password.length<6)){showMessage("signupMessage",currentUser?"Your signed-in email address is missing.":"Enter your email address and a password of at least 6 characters in the login fields above.","error");return;}
-  if(currentUser&&currentUser.email.toLowerCase()!==email.toLowerCase()){showMessage("signupMessage","The signed-in account does not match this email address. Sign out and use the correct account.","error");return;}
-  if(!parentFirstName||!parentLastName||!phone){showMessage("signupMessage","Please complete all parent information.","error");return;}
-  if(!childRows.length||childRows.length>20){showMessage("signupMessage","Please add between 1 and 20 children.","error");return;}
-  const children=[];
-  for(let i=0;i<childRows.length;i++){
-    const row=childRows[i],firstName=row.querySelector(".child-first").value.trim(),lastName=row.querySelector(".child-last").value.trim(),age=Number(row.querySelector(".child-age").value);
-    if(!firstName||!lastName||!Number.isInteger(age)||age<1||age>25){showMessage("signupMessage",`Please enter a first name, last name, and valid age for Child ${i+1}.`,"error");return;}
-    children.push({childId:`c_${Date.now()}_${i}`,firstName,lastName,age});
-  }
-  const submit=document.querySelector('#signupForm button[onclick="submitFamilyAccount()"]');
-  if(submit){submit.disabled=true;submit.textContent="Creating Account...";}
-  try{
-    let accountUser=currentUser;
-    if(!accountUser){const result=await auth.createUserWithEmailAndPassword(email,password);accountUser=result.user;}
-    const existingFamily=await db.collection("families").doc(accountUser.uid).get();
-    if(existingFamily.exists)throw new Error("A family profile already exists for this login. Please sign in instead of creating another profile.");
-    await db.collection("families").doc(accountUser.uid).set({
-      parentFirstName,parentLastName,phone,email,children,status:"pending",approved:false,returningFamily:false,createdAt:SERVER_TIME()
-    });
-    document.getElementById("signupForm").classList.add("hidden");
-    showMessage("loginMessage","Your family account has been created and is awaiting administrator approval.","success");
-    if(currentUser){currentFamily=null;currentRole=null;document.getElementById("loginScreen").classList.add("hidden");document.getElementById("appScreen").classList.remove("hidden");await loadUserRole();}
-    else {await loadUserRole();}
-  }catch(e){showMessage("signupMessage",e.message||"Unable to create your account.","error");if(submit){submit.disabled=false;submit.textContent="Create Family Account";}}
-}
-async function logout(){await auth.signOut();}
-auth.onAuthStateChanged(async user=>{
-  currentUser=user;currentRole=null;currentFamily=null;
-  if(!user){
-    document.getElementById("loginScreen").classList.remove("hidden");document.getElementById("appScreen").classList.add("hidden");
-    const emailField=document.getElementById("email"),passwordField=document.getElementById("password");
-    emailField.readOnly=false;passwordField.disabled=false;passwordField.classList.remove("hidden");passwordField.previousElementSibling.textContent="Password";
-    document.querySelector('#loginScreen button[onclick="login()"]')?.classList.remove("hidden");
-    document.querySelector('#loginScreen button[onclick="sendPasswordReset()"]')?.classList.remove("hidden");
-    document.querySelector('#loginScreen button[onclick="openSignupForm()"]')?.classList.remove("hidden");
-    document.getElementById("signupForm").classList.add("hidden");
-    document.getElementById("signupForm").querySelector("h2").textContent="Create Your Family Account";
-    document.getElementById("signupForm").querySelector(".small").textContent="Enter your parent information and add each child who will participate in Anchor + Aspen.";
-    const createButton=document.querySelector('#signupForm button[onclick="submitFamilyAccount()"]');if(createButton)createButton.textContent="Create Family Account";
-    return;
-  }
-  document.getElementById("loginScreen").classList.add("hidden");document.getElementById("appScreen").classList.remove("hidden");
-  document.getElementById("userEmail").textContent=user.email||"";
-  await loadUserRole();
-});
 async function loadUserRole(){
   if(!currentUser)return;
 
@@ -209,7 +13,7 @@ async function loadUserRole(){
     currentRoles=[];
     currentFamily=null;
 
-    if(adminSnap.exists && adminSnap.data().active!==false){
+    if(adminSnap.exists && adminSnap.data().active===true){
       currentRoles.push("admin");
     }
 
@@ -225,12 +29,10 @@ async function loadUserRole(){
       }
     }
 
-    // Keep currentRole for older functions that still use it.
     currentRole=hasRole("admin")?"admin":
                 hasRole("teacher")?"teacher":
                 hasRole("family")?"family":null;
 
-    // A pending family account may still have teacher or admin access.
     if(familySnap.exists &&
        !isApproved(familySnap.data()) &&
        !hasRole("admin") &&
@@ -245,14 +47,54 @@ async function loadUserRole(){
         <div class="card">
           <h2>Welcome to Anchor + Aspen</h2>
           <p>Your family account is awaiting administrator approval.</p>
+          <p>You will be able to access the family portal once your account has been approved.</p>
         </div>
       `);
 
       return;
     }
 
-    if(currentRoles.length){
-    function showDashboard(){
+    if(!currentRoles.length){
+      document.getElementById("dashboardTitle").textContent=
+        "Account Access";
+
+      document.getElementById("navigation").innerHTML="";
+
+      setContent(`
+        <div class="card">
+          <h2>Account Access Not Available</h2>
+          <p>Your account does not currently have active family, teacher, or administrator access.</p>
+          <p>Please contact Anchor + Aspen if you believe this is an error.</p>
+          <button onclick="logout()">Log Out</button>
+        </div>
+      `);
+
+      return;
+    }
+
+    showDashboard();
+
+  }catch(e){
+    console.error("Error loading user roles:",e);
+
+    document.getElementById("dashboardTitle").textContent=
+      "Unable to Load Account";
+
+    document.getElementById("navigation").innerHTML="";
+
+    setContent(`
+      <div class="card">
+        <h2>Something Went Wrong</h2>
+        <div class="notice error">
+          ${escapeHTML(e.message||"Unable to load your account information.")}
+        </div>
+        <button onclick="logout()">Log Out</button>
+      </div>
+    `);
+  }
+}
+
+function showDashboard(){
   const nav=document.getElementById("navigation");
   const links=[];
 
@@ -302,13 +144,11 @@ async function loadUserRole(){
 
   document.getElementById("dashboardTitle").textContent=
     titles.length===1
-      ? titles[0]+" Dashboard"
-      : "Combined Dashboard";
+      ?titles[0]+" Dashboard"
+      :titles.join(" + ")+" Dashboard";
 
   showPage("home");
 }
-      return;
-    }
 
     // No active portal role. Preserve the existing ability to set up
     // a family profile when the Firebase login remains active.
