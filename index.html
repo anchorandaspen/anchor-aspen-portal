@@ -493,13 +493,131 @@ async function registerForClass(classId){
   }catch(e){portalNotice(e.message||"Unable to register.");}
 }
 async function registrationsPage(content){
-  let q=db.collection("registrations");
-  if(currentRole==="family")q=q.where("familyId","==",currentUser.uid);
-  if(currentRole==="teacher")q=q.where("teacherUid","==",currentUser.uid);
-  const snap=await q.get();let html=`<div class="card"><h2>${currentRole==="family"?"My Registrations":"Registrations"}</h2>`;
-  if(snap.empty)html+=`<p>No registrations yet.</p>`;
-  snap.forEach(d=>{const r=d.data();html+=`<div class="item"><h3>${escapeHTML(r.className)}</h3><p>Student: ${escapeHTML(r.studentName)}</p><p>Status: <span class="pill">${escapeHTML(r.status)}</span></p>${currentRole==="admin"&&r.status==="waitlisted"?`<button class="gold" onclick="promoteWaitlist('${d.id}')">Promote from Waitlist</button>`:""}${currentRole==="admin"?`<button class="danger" onclick="cancelRegistration('${d.id}')">Cancel Registration</button>`:""}</div>`;});
-  content.innerHTML=html+`</div>`;
+  try{
+    let docs=[];
+
+    if(hasRole("admin")){
+      const snap=await db.collection("registrations").get();
+      docs=snap.docs;
+    }else{
+      const queries=[];
+
+      if(hasRole("family")){
+        queries.push(
+          db.collection("registrations")
+            .where("familyId","==",currentUser.uid)
+            .get()
+        );
+      }
+
+      if(hasRole("teacher")){
+        queries.push(
+          db.collection("registrations")
+            .where("teacherUid","==",currentUser.uid)
+            .get()
+        );
+      }
+
+      const results=await Promise.all(queries);
+      const unique=new Map();
+
+      results.forEach(snap=>{
+        snap.docs.forEach(d=>unique.set(d.id,d));
+      });
+
+      docs=[...unique.values()];
+    }
+
+    let html=`
+      <div class="card">
+        <h2>${hasRole("family")&&!hasRole("teacher")
+          ?"My Registrations"
+          :"Registrations"}</h2>
+    `;
+
+    if(!docs.length){
+      html+="<p>No registrations yet.</p>";
+    }
+
+    docs.forEach(d=>{
+      const r=d.data();
+
+      html+=`
+        <div class="item">
+          <h3>${escapeHTML(r.className)}</h3>
+
+          <p>Student: ${escapeHTML(r.studentName)}</p>
+
+          <p>
+            Status:
+            <span class="pill">${escapeHTML(r.status)}</span>
+          </p>
+      `;
+
+      if(r.answers){
+        Object.values(r.answers).forEach(a=>{
+          html+=`
+            <p>
+              <strong>${escapeHTML(a.question)}:</strong>
+              ${escapeHTML(
+                Array.isArray(a.answer)
+                  ?a.answer.join(", ")
+                  :a.answer
+              )}
+            </p>
+          `;
+        });
+      }
+
+      if(hasRole("teacher")||hasRole("admin")){
+        const child=r.studentInfo||{};
+
+        html+=`
+          <div class="notice">
+            <strong>Student information for this class</strong>
+            <p>Injuries: ${escapeHTML(child.injuries||"None listed")}</p>
+            <p>
+              Allergies: ${escapeHTML(child.allergies||"None listed")}
+              · EpiPen: ${escapeHTML(child.epipen||"Not specified")}
+            </p>
+            <p>
+              Accommodations:
+              ${escapeHTML(child.accommodations||"None listed")}
+            </p>
+          </div>
+        `;
+      }
+
+      if(hasRole("admin")&&r.status==="waitlisted"){
+        html+=`
+          <button class="gold"
+            onclick="promoteWaitlist('${d.id}')">
+            Promote from Waitlist
+          </button>
+        `;
+      }
+
+      if(hasRole("admin")){
+        html+=`
+          <button class="danger"
+            onclick="cancelRegistration('${d.id}')">
+            Cancel Registration
+          </button>
+        `;
+      }
+
+      html+="</div>";
+    });
+
+    content.innerHTML=html+"</div>";
+
+  }catch(e){
+    content.innerHTML=`
+      <div class="notice error">
+        ${escapeHTML(e.message||"Unable to load registrations.")}
+      </div>
+    `;
+  }
 }
 async function cancelRegistration(id){
   if(!portalConfirm("Cancel this registration?"))return;
