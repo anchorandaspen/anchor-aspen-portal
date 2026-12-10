@@ -958,9 +958,88 @@ async function editMyChild(i){
  inlineEditor("Edit Student",[{label:"First name",value:c.firstName,required:true},{label:"Last name",value:c.lastName,required:true},{label:"Age",type:"number",value:c.age,min:1,max:25,required:true}],async v=>{const age=Number(v[2]);if(!v[0].trim()||!v[1].trim()||!Number.isInteger(age)||age<1||age>25)throw Error("Enter a first name, last name, and valid age.");kids[i]={...c,firstName:v[0].trim(),lastName:v[1].trim(),age};await ref.update({children:kids});currentFamily=(await ref.get()).data();showPage("students");},"students");
 }
 async function editClass(id){
- const ref=db.collection("classes").doc(id),s=await ref.get();if(!s.exists)return;const c=s.data();
- const fields=[['Class name','name','text'],['Description','description','textarea'],['Instructor name','instructorName','text'],['Cost','cost','text'],['Class length','classLength','text'],['Minimum age','minAge','number'],['Maximum age','maxAge','number'],['Minimum enrollment','minEnrollment','number'],['Capacity','capacity','number'],['Prerequisites','prerequisites','textarea'],['Supplies','supplies','textarea'],['Parent helper information','parentHelper','textarea'],['Additional information','additionalInfo','textarea'],['Assigned teacher UID','teacherUid','text']];
- inlineEditor("Edit Class",fields.map(([label,key,type])=>({label,type,value:c[key]??"",required:key==="name"||key==="capacity"||key==="minAge"||key==="maxAge"})),async v=>{const patch={};fields.forEach(([label,key,type],i)=>patch[key]=type==="number"?Number(v[i]):v[i].trim());if(!patch.name||!Number.isInteger(patch.capacity)||patch.capacity<(c.enrolledCount||0)||!Number.isInteger(patch.minAge)||!Number.isInteger(patch.maxAge)||patch.minAge<1||patch.maxAge<patch.minAge)throw Error("Check the class name, age range, and capacity. Capacity cannot be lower than current enrollment.");await ref.update(patch);await editClassQuestions(id);},"classes");
+  const ref=db.collection("classes").doc(id);
+  const snap=await ref.get();
+
+  if(!snap.exists)return;
+
+  const c=snap.data();
+  const teachersSnap=await db.collection("teachers").get();
+
+  const teacherOptions=[
+    {value:"",label:"Unassigned"},
+    ...teachersSnap.docs
+      .filter(d=>d.data().active===true)
+      .map(d=>({
+        value:d.id,
+        label:d.data().name||d.data().email||d.id
+      }))
+  ];
+
+  const fields=[
+    {label:"Class name",key:"name",type:"text"},
+    {label:"Description",key:"description",type:"textarea"},
+    {label:"Instructor name",key:"instructorName",type:"text"},
+    {label:"Cost",key:"cost",type:"text"},
+    {label:"Class length",key:"classLength",type:"text"},
+    {label:"Minimum age",key:"minAge",type:"number"},
+    {label:"Maximum age",key:"maxAge",type:"number"},
+    {label:"Minimum enrollment",key:"minEnrollment",type:"number"},
+    {label:"Capacity",key:"capacity",type:"number"},
+    {label:"Prerequisites",key:"prerequisites",type:"textarea"},
+    {label:"Supplies",key:"supplies",type:"textarea"},
+    {label:"Parent helper information",key:"parentHelper",type:"textarea"},
+    {label:"Additional information",key:"additionalInfo",type:"textarea"}
+  ];
+
+  const editorFields=fields.map(f=>({
+    label:f.label,
+    type:f.type,
+    value:c[f.key]??"",
+    required:["name","capacity","minAge","maxAge"].includes(f.key)
+  }));
+
+  editorFields.push({
+    label:"Assigned Teacher",
+    type:"select",
+    value:c.teacherUid||"",
+    options:teacherOptions
+  });
+
+  inlineEditor(
+    "Edit Class",
+    editorFields,
+    async v=>{
+      const patch={};
+
+      fields.forEach((f,i)=>{
+        patch[f.key]=f.type==="number"
+          ? Number(v[i])
+          : v[i].trim();
+      });
+
+      patch.teacherUid=v[fields.length]||null;
+
+      if(
+        !patch.name||
+        !Number.isInteger(patch.capacity)||
+        patch.capacity<(c.enrolledCount||0)||
+        !Number.isInteger(patch.minAge)||
+        !Number.isInteger(patch.maxAge)||
+        patch.minAge<1||
+        patch.maxAge<patch.minAge
+      ){
+        throw Error(
+          "Check the class name, age range, and capacity. Capacity cannot be lower than current enrollment."
+        );
+      }
+
+      await ref.update(patch);
+
+      await editClassQuestions(id);
+    },
+    "classes"
+  );
 }
 async function editClassQuestions(id){
  const ref=db.collection("classes").doc(id),snap=await ref.get();if(!snap.exists)return;const c=snap.data(),qs=[...(c.questions||[])];
