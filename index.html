@@ -1,3 +1,9 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Anchor + Aspen | Family Portal</title>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<style> *{box-sizing:border-box}body{margin:0;background:#faf8f1;color:#193629;font:16px Arial,sans-serif}header{background:#254d3b;color:white;padding:20px}main{max-width:1100px;margin:auto;padding:20px}h1,h2,h3{font-family:Georgia,serif}button{background:#254d3b;color:white;border:0;border-radius:5px;padding:10px 15px;margin:5px;cursor:pointer}button.light{background:#e6ebe5;color:#193629}button.gold{background:#d5aa53;color:#193629}button.danger{background:#963b35}input,select,textarea{width:100%;padding:10px;border:1px solid #bbc6bb;border-radius:4px;margin:5px 0 12px;font:inherit}input[type=checkbox],input[type=radio]{width:auto}label{display:block;font-weight:bold}.card,.item,.stat{background:white;padding:20px;border:1px solid #dce2d8;border-radius:8px;margin:12px 0}.grid,.row{display:flex;flex-wrap:wrap;gap:12px}.grid>* , .row>*{flex:1;min-width:150px}.stat strong{display:block;font-size:28px}.notice{background:#edf1e9;padding:12px;margin:10px 0;border-radius:5px}.error{background:#fce4e1;color:#8b2525}.success{background:#e2f0df}.small{font-size:14px}.hidden{display:none!important}nav{display:flex;flex-wrap:wrap}a{color:#254d3b}textarea{min-height:90px}</style></head><body><header><h1>Anchor + Aspen</h1>Family Portal</header><main><div id="globalNotice" role="status"></div><section id="loginScreen" class="card"><h2>Sign In</h2><label>Email</label><input id="email" type="email"><label>Password</label><input id="password" type="password"><button onclick="login()">Sign In</button><button class="light" onclick="sendPasswordReset()">Reset Password</button><button class="light" onclick="openSignupForm()">Create Family Account</button><button class="light" onclick="logout()">Cancel / Sign Out</button><div id="signupForm" class="hidden"><h2>Family Application</h2><p class="small">Complete your family profile for approval.</p><label>Parent First Name</label><input id="signupFirst"><label>Parent Last Name</label><input id="signupLast"><label>Phone</label><input id="signupPhone"><div id="signupChildren"></div><button onclick="addSignupChild()">Add Student</button><button onclick="submitFamilyAccount()">Submit Family Application</button></div></section><section id="appScreen" class="hidden"><button onclick="logout()">Log Out</button><h2 id="dashboardTitle"></h2><nav id="navigation"></nav><div id="dashboardContent"></div></section></main><script>
+const firebaseConfig={apiKey:"AIzaSyD7yk5w4Pyptm1XP_L0YdpGnGyP8A9TUgs",authDomain:"anchor-and-aspen-family-portal.firebaseapp.com",projectId:"anchor-and-aspen-family-portal",storageBucket:"anchor-and-aspen-family-portal.firebasestorage.app",messagingSenderId:"814108956506",appId:"1:814108956506:web:a32187df9f0b419e31c563"};
+firebase.initializeApp(firebaseConfig);const auth=firebase.auth(),db=firebase.firestore(),SERVER_TIME=()=>firebase.firestore.FieldValue.serverTimestamp();let currentUser=null,currentRoles=[],currentRole=null,currentFamily=null,currentPage="home",creating=false;
+const $=id=>document.getElementById(id);function escapeHTML(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}function hasRole(r){return currentRoles.includes(r)}function isApproved(f){return f.approved===true||f.status==="approved"}function isFamilyEnabled(f){return f.familyAccess!==false}function childId(c,i){return c.childId||c.id||"child_"+i}function childLabel(c){return [c.firstName,c.lastName].filter(Boolean).join(" ")||c.name||"Student"}function ageFromDob(v){if(!v)return NaN;const d=new Date(v+"T00:00:00"),n=new Date();return n.getFullYear()-d.getFullYear()-(n.getMonth()<d.getMonth()||(n.getMonth()===d.getMonth()&&n.getDate()<d.getDate())?1:0)}function currentSemester(){return "2027-spring"}function fmtDate(v){return v?.toDate?.().toLocaleString()||""}function safeDateInput(v){const d=v?.toDate?.();return d?new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16):""}function timestampFromInput(id){const v=$(id).value;return v?firebase.firestore.Timestamp.fromDate(new Date(v)):null}function setContent(v){$("dashboardContent").innerHTML=v}function showMessage(id,m,t){$(id).textContent=m;$(id).className="notice "+t}function globalNotice(m){$("globalNotice").textContent=m;$("globalNotice").className=m?"notice":""}async function login(){try{await auth.signInWithEmailAndPassword($("email").value.trim(),$("password").value)}catch(e){globalNotice(e.message)}}async function logout(){await auth.signOut()}async function sendPasswordReset(){try{await auth.sendPasswordResetEmail($("email").value.trim());globalNotice("Password reset email sent.")}catch(e){globalNotice(e.message)}}function openSignupForm(){$("appScreen").classList.add("hidden");$("loginScreen").classList.remove("hidden");$("signupForm").classList.remove("hidden");if(currentUser){$("email").value=currentUser.email;$("email").readOnly=true;$("password").disabled=true;}if(!$("signupChildren").children.length)addSignupChild()}function addSignupChild(){const d=document.createElement("div");d.className="item";d.innerHTML='<label>Student First Name</label><input class="sf"><label>Student Last Name</label><input class="sl"><label>Date of Birth</label><input class="sd" type="date"><button class="light" onclick="this.parentElement.remove()">Remove Student</button>';$("signupChildren").append(d)}async function submitFamilyAccount(){try{const parentFirstName=$("signupFirst").value.trim(),parentLastName=$("signupLast").value.trim(),phone=$("signupPhone").value.trim(),email=$("email").value.trim();const children=[...$("signupChildren").children].map((d,i)=>{const dateOfBirth=d.querySelector(".sd").value;return {childId:"c_"+Date.now()+"_"+i,firstName:d.querySelector(".sf").value.trim(),lastName:d.querySelector(".sl").value.trim(),dateOfBirth,age:ageFromDob(dateOfBirth)}});if(!parentFirstName||!parentLastName||!email||!children.length||children.some(c=>!c.firstName||!c.lastName||!Number.isInteger(c.age)||c.age<0||c.age>25))throw Error("Complete all family and student fields.");creating=true;const u=auth.currentUser||(await auth.createUserWithEmailAndPassword(email,$("password").value)).user;const ref=db.collection("families").doc(u.uid);if((await ref.get()).exists)throw Error("Family profile already exists.");await ref.set({parentFirstName,parentLastName,phone,email:u.email,children,status:"pending",createdAt:SERVER_TIME()});creating=false;currentUser=u;await enterPortal();}catch(e){creating=false;globalNotice(e.message)}}async function enterPortal(){$("loginScreen").classList.add("hidden");$("appScreen").classList.remove("hidden");await loadUserRole()}auth.onAuthStateChanged(async u=>{currentUser=u;if(creating)return;globalNotice("");if(u){await enterPortal()}else{currentRoles=[];currentFamily=null;$("appScreen").classList.add("hidden");$("loginScreen").classList.remove("hidden");$("signupForm").classList.add("hidden");$("email").readOnly=false;$("password").disabled=false;$("password").value="";}});window.addEventListener("unhandledrejection",e=>globalNotice(e.reason?.message||String(e.reason)));
 async function loadUserRole(){
   if(!currentUser)return;
 
@@ -54,6 +60,7 @@ async function loadUserRole(){
       return;
     }
 
+    if(!currentRoles.length && !familySnap.exists){openSignupForm();return;}
     if(!currentRoles.length){
       document.getElementById("dashboardTitle").textContent=
         "Account Access";
@@ -92,115 +99,6 @@ async function loadUserRole(){
       </div>
     `);
   }
-}
-
-function showDashboard(){
-  const nav=document.getElementById("navigation");
-  const links=[];
-
-  links.push(
-    `<button onclick="showPage('home')">Home</button>`
-  );
-
-  if(hasRole("family")){
-    links.push(
-      `<button onclick="showPage('profile')">Family Profile</button>`,
-      `<button onclick="showPage('students')">My Students</button>`,
-      `<button onclick="showPage('classes')">Classes</button>`,
-      `<button onclick="showPage('registrations')">My Registrations</button>`
-    );
-  }
-
-  if(hasRole("teacher")){
-    links.push(
-      `<button onclick="showPage('myclasses')">My Classes</button>`,
-      `<button onclick="showPage('attendance')">Attendance</button>`,
-      `<button onclick="showPage('registrations')">Class Registrations</button>`
-    );
-  }
-
-  if(hasRole("admin")){
-    links.push(
-      `<button onclick="showPage('families')">Families</button>`,
-      `<button onclick="showPage('classes')">Classes</button>`,
-      `<button onclick="showPage('registrations')">Registrations</button>`,
-      `<button onclick="showPage('teachers')">Teachers & Roles</button>`,
-      `<button onclick="showPage('attendance')">Attendance</button>`,
-      `<button onclick="showPage('settings')">Registration Settings</button>`
-    );
-  }
-
-  links.push(
-    `<button onclick="showPage('announcements')">Announcements</button>`
-  );
-
-  nav.innerHTML=links.join("");
-
-  const titles=[];
-
-  if(hasRole("family"))titles.push("Family");
-  if(hasRole("teacher"))titles.push("Teacher");
-  if(hasRole("admin"))titles.push("Administrator");
-
-  document.getElementById("dashboardTitle").textContent=
-    titles.length===1
-      ?titles[0]+" Dashboard"
-      :titles.join(" + ")+" Dashboard";
-
-  showPage("home");
-}
-
-   // No active portal role. Preserve the ability to set up a family profile.
-document.getElementById("appScreen").classList.add("hidden");
-document.getElementById("loginScreen").classList.remove("hidden");
-
-document.getElementById("email").value=currentUser.email||"";
-document.getElementById("email").readOnly=true;
-
-document.getElementById("password").value="";
-document.getElementById("password").disabled=true;
-document.getElementById("password").previousElementSibling.textContent=
-  "You are already signed in";
-document.getElementById("password").classList.add("hidden");
-
-document.querySelector('#loginScreen button[onclick="login()"]')
-  ?.classList.add("hidden");
-
-document.querySelector('#loginScreen button[onclick="sendPasswordReset()"]')
-  ?.classList.add("hidden");
-
-document.querySelector('#loginScreen button[onclick="openSignupForm()"]')
-  ?.classList.add("hidden");
-
-document.getElementById("signupForm").classList.remove("hidden");
-
-document.getElementById("signupForm").querySelector("h2").textContent=
-  "Set Up Your Family Profile";
-
-document.getElementById("signupForm").querySelector(".small").textContent=
-  "Your login is active, but no family profile is attached to it. Complete this form to request a family profile.";
-
-const createButton=document.querySelector(
-  '#signupForm button[onclick="submitFamilyAccount()"]'
-);
-
-if(createButton){
-  createButton.textContent="Submit New Family Profile";
-}
-
-if(!document.getElementById("signupChildren").children.length){
-  addSignupChild();
-}
-
-}catch(e){
-  console.error("Unable to load account:",e);
-
-  setContent(`
-    <div class="notice error">
-      Unable to load your account. ${escapeHTML(e.message)}
-    </div>
-  `);
-}
 }
 
 async function showPage(page){
@@ -729,7 +627,8 @@ async function registerForClass(classId){
       tx.set(regRef,{
         familyId:currentUser.uid,
         studentId,
-        student,
+        student: {childId:sid, firstName:student.firstName||"", lastName:student.lastName||"", age},
+        studentInfo: Object.fromEntries(["injuries","allergies","epipen","accommodations"].map(k=>[k,privateSnap.exists?(privateSnap.data()[k]||""):""])),
         studentName:childLabel(student),
         studentAge:student.age,
         classId,
@@ -2543,215 +2442,6 @@ async function saveRegistrationSettings() {
   }
 }
 /* ===== ANCHOR + ASPEN PORTAL ENHANCEMENTS ===== */
-function showDashboard(){
- const nav=document.getElementById("navigation");
- if(currentRole==="family"){
-  document.getElementById("dashboardTitle").textContent="Family Dashboard";
-  nav.innerHTML=`<button onclick="showPage('home')">Home</button><button onclick="showPage('profile')">Family Profile</button><button onclick="showPage('students')">My Students</button><button onclick="showPage('classes')">Classes</button><button onclick="showPage('registrations')">My Registrations</button><button onclick="showPage('schedule')">Schedule</button><button onclick="showPage('conduct')">Code of Conduct</button><button onclick="showPage('announcements')">Announcements</button>`;
- }else if(currentRole==="teacher"){
-  document.getElementById("dashboardTitle").textContent="Teacher Dashboard";
-  nav.innerHTML=`<button onclick="showPage('home')">Home</button><button onclick="showPage('myclasses')">My Classes</button><button onclick="showPage('attendance')">Attendance</button><button onclick="showPage('registrations')">Registrations</button><button onclick="showPage('teachercontract')">Teacher Contract</button><button onclick="showPage('announcements')">Announcements</button>`;
- }else{
-  document.getElementById("dashboardTitle").textContent="Administrator Dashboard";
-  nav.innerHTML=`<button onclick="showPage('home')">Overview</button><button onclick="showPage('families')">Families</button><button onclick="showPage('classes')">Classes</button><button onclick="showPage('registrations')">Registrations</button><button onclick="showPage('teachers')">Teachers</button><button onclick="showPage('attendance')">Attendance</button><button onclick="showPage('schedule')">Schedule & Courses</button><button onclick="showPage('policies')">Policies & Agreements</button><button onclick="showPage('announcements')">Announcements</button><button onclick="showPage('settings')">Registration Settings</button>`;
- }
- showPage("home");
-}
-async function showPage(page){
- currentPage=page;const content=document.getElementById("dashboardContent");content.innerHTML=`<div class="card">Loading...</div>`;
- try{const pages={home:homePage,profile:profilePage,students:studentsPage,classes:classesPage,registrations:registrationsPage,announcements:announcementsPage,families:familiesPage,teachers:teachersPage,myclasses:teacherClassesPage,attendance:attendancePage,settings:registrationSettingsPage,schedule:schedulePage,conduct:conductPage,policies:policiesPage,teachercontract:teacherContractPage};if(!pages[page])throw new Error("Page not found.");await pages[page](content);}catch(e){content.innerHTML=`<div class="notice error">${escapeHTML(e.message)}</div>`;}
-}
-async function studentsPage(content){
- const familyRef=db.collection("families").doc(currentUser.uid),family=(await familyRef.get()).data()||{},kids=family.children||[];
- let privateInfo={};
- for(let i=0;i<kids.length;i++){
-  const c=kids[i],sid=childId(c,i),ref=db.collection("studentPrivate").doc(`${currentUser.uid}_${sid}`),snap=await ref.get();
-  if(snap.exists)privateInfo[i]=snap.data();
-  else {
-   const legacy={mediaRelease:c.mediaRelease??null,finaleInterest:c.finaleInterest??null,injuries:c.injuries||"",allergies:c.allergies||"",epipen:c.epipen||"",accommodations:c.accommodations||"",lookingForward:c.lookingForward||""};
-   privateInfo[i]=legacy;
-   if(Object.values(legacy).some(v=>v!==""&&v!==null)) await ref.set({familyId:currentUser.uid,childId:sid,...legacy,updatedAt:SERVER_TIME()});
-  }
- }
- const privateKeys=['mediaRelease','finaleInterest','injuries','allergies','epipen','accommodations','lookingForward'];
- let migrated=false;const cleanKids=kids.map(c=>{const clean={...c};privateKeys.forEach(k=>{if(Object.prototype.hasOwnProperty.call(clean,k)){delete clean[k];migrated=true;}});return clean;});
- if(migrated)await familyRef.update({children:cleanKids});
- let html=`<div class="card"><h2>My Students</h2><p>Enter each student's birth date. Age is calculated automatically.</p><div class="row"><div><label>First Name</label><input id="kidFirst"></div><div><label>Last Name</label><input id="kidLast"></div></div><label>Date of Birth</label><input id="kidDob" type="date"><button onclick="addMyChildWithDob()">Add Student</button></div>`;
- kids.forEach((c,i)=>{const v=privateInfo[i]||{},age=c.dateOfBirth?ageFromDob(c.dateOfBirth):c.age;html+=`<div class="card"><h3>${escapeHTML(childLabel(c))}</h3><p>Date of birth: ${escapeHTML(c.dateOfBirth||"Not entered")} · Age: ${escapeHTML(age??"Not entered")}</p><label>Media release permission</label><select id="media-${i}"><option value="unset" ${v.mediaRelease==null?"selected":""}>Choose</option><option value="yes" ${v.mediaRelease===true?"selected":""}>Yes</option><option value="no" ${v.mediaRelease===false?"selected":""}>No</option></select><label>Interested in performing in the semester finale?</label><select id="finale-${i}"><option value="unset" ${v.finaleInterest==null?"selected":""}>Choose</option><option value="yes" ${v.finaleInterest===true?"selected":""}>Yes</option><option value="no" ${v.finaleInterest===false?"selected":""}>No</option></select><label>Injuries or physical limitations teachers should know about</label><textarea id="injuries-${i}">${escapeHTML(v.injuries||"")}</textarea><label>Allergies and relevant details</label><textarea id="allergies-${i}">${escapeHTML(v.allergies||"")}</textarea><label>EpiPen needed?</label><select id="epipen-${i}"><option value="" ${!v.epipen?"selected":""}>Not specified</option><option value="yes" ${v.epipen==="yes"?"selected":""}>Yes</option><option value="no" ${v.epipen==="no"?"selected":""}>No</option><option value="na" ${v.epipen==="na"?"selected":""}>Not applicable</option></select><label>Learning accommodations</label><textarea id="accommodations-${i}">${escapeHTML(v.accommodations||"")}</textarea><label>Anything the student is especially looking forward to?</label><textarea id="looking-${i}">${escapeHTML(v.lookingForward||"")}</textarea><button onclick="saveStudentDetails(${i})">Save Student Information</button><button class="light" onclick="editMyChild(${i})">Edit Name / Age</button><button class="danger" onclick="confirmDeleteStudent('${currentUser.uid}',${i},'')">Delete Student</button></div>`;});content.innerHTML=html;
-}
-async function addMyChildWithDob(){const firstName=document.getElementById("kidFirst").value.trim(),lastName=document.getElementById("kidLast").value.trim(),dateOfBirth=document.getElementById("kidDob").value,age=ageFromDob(dateOfBirth);if(!firstName||!lastName||!dateOfBirth||!Number.isInteger(age)||age<0||age>25){portalNotice("Enter names and a valid date of birth.");return;}const ref=db.collection("families").doc(currentUser.uid),snap=await ref.get(),kids=snap.data().children||[],child={childId:`c_${Date.now()}`,firstName,lastName,dateOfBirth,age};kids.push(child);await ref.update({children:kids});await db.collection("studentPrivate").doc(`${currentUser.uid}_${child.childId}`).set({familyId:currentUser.uid,childId:child.childId,mediaRelease:null,finaleInterest:null,injuries:"",allergies:"",epipen:"",accommodations:"",lookingForward:"",updatedAt:SERVER_TIME()});showPage("students");}
-async function saveStudentDetails(i){const ref=db.collection("families").doc(currentUser.uid),snap=await ref.get(),kids=snap.data().children||[],c=kids[i];if(!c)return;const sid=childId(c,i),studentRef=db.collection("studentPrivate").doc(`${currentUser.uid}_${sid}`),m=document.getElementById(`media-${i}`).value,f=document.getElementById(`finale-${i}`).value;const info={familyId:currentUser.uid,childId:sid,mediaRelease:m==="yes"?true:m==="no"?false:null,finaleInterest:f==="yes"?true:f==="no"?false:null,injuries:document.getElementById(`injuries-${i}`).value.trim(),allergies:document.getElementById(`allergies-${i}`).value.trim(),epipen:document.getElementById(`epipen-${i}`).value,accommodations:document.getElementById(`accommodations-${i}`).value.trim(),lookingForward:document.getElementById(`looking-${i}`).value.trim(),updatedAt:SERVER_TIME()};await studentRef.set(info,{merge:true});const regs=await db.collection("registrations").where("studentId","==",`${currentUser.uid}_${sid}`).get(),batch=db.batch();regs.forEach(d=>batch.update(d.ref,{studentInfo:info}));if(!regs.empty)await batch.commit();portalNotice("Student information saved.");}
-async function classesPage(content){
- const query=currentRole==="teacher"?db.collection("classes").where("teacherUid","==",currentUser.uid):db.collection("classes"),snap=await query.get(),teachers=currentRole==="admin"?await db.collection("teachers").get():null;
- const teacherOptions=teachers?teachers.docs.filter(d=>d.data().active===true).map(d=>`<option value="${d.id}">${escapeHTML(d.data().name||d.data().email||d.id)}</option>`).join(""):"";
- let html=`<div class="card"><h2>${currentRole==="admin"?"Manage Classes":currentRole==="teacher"?"My Classes":"Available Classes"}</h2>`;
- if(currentRole==="admin")html+=classEditorForm(teacherOptions);
- snap.forEach(doc=>{const c=doc.data();html+=`<div class="item"><h3>${escapeHTML(c.name)}</h3><p>${escapeHTML(c.description||"")}</p><p>${escapeHTML(c.additionalInfo||"")}</p><p class="small">Instructor: ${escapeHTML(c.instructorName||"Assigned teacher")} · Ages ${escapeHTML(c.minAge??"")}–${escapeHTML(c.maxAge??"")} · ${escapeHTML(c.classLength||"")} · Capacity ${escapeHTML(c.capacity??"")} · Enrolled ${escapeHTML(c.enrolledCount||0)}</p><p class="small">Cost: ${escapeHTML(c.cost||"Not specified")} · Supplies: ${escapeHTML(c.supplies||"Not specified")} · Prerequisites: ${escapeHTML(c.prerequisites||"None")}</p>`;
- if(currentRole==="family"&&c.active!==false)html+=`<button onclick="registerForClass('${doc.id}')">Register a Student</button>`;
- if(currentRole==="admin")html+=`<button class="light" onclick="editClass('${doc.id}')">Edit Class & Questions</button><button class="danger" onclick="toggleClass('${doc.id}',${c.active!==false})">${c.active===false?"Activate":"Deactivate"}</button>`;
- if(currentRole==="teacher")html+=`<button class="light" onclick="editClassQuestions('${doc.id}')">Manage Registration Questions</button>`;html+=`</div>`;});content.innerHTML=html+`</div>`;
-}
-function classEditorForm(teacherOptions){return `<h3>Add a Class</h3><div class="row"><div><label>Class Name</label><input id="newClassName"></div><div><label>Instructor Name</label><input id="newInstructorName"></div></div><label>Course Description</label><textarea id="newClassDescription"></textarea><div class="row"><div><label>Minimum Age</label><input id="newClassMin" type="number" min="0"></div><div><label>Maximum Age</label><input id="newClassMax" type="number" min="0"></div><div><label>Minimum Enrollment</label><input id="newMinEnrollment" type="number" min="0"></div><div><label>Maximum Enrollment / Capacity</label><input id="newClassCapacity" type="number" min="1"></div></div><div class="row"><div><label>Cost / Tuition</label><input id="newClassCost" placeholder="$60 + book / certificate"></div><div><label>Class Length</label><input id="newClassLength" placeholder="12 weeks"></div><div><label>Prerequisites</label><input id="newClassPrereq" placeholder="None"></div></div><label>Supplies Needed</label><textarea id="newClassSupplies"></textarea><label>Parent Helper Information</label><textarea id="newParentHelper"></textarea><label>Additional Information</label><textarea id="newClassAdditional"></textarea><label>Assigned Teacher</label><select id="newClassTeacher"><option value="">Unassigned</option>${teacherOptions}</select><button onclick="addClass()">Create Class</button><hr>`;}
-async function addClass(){const name=document.getElementById("newClassName").value.trim(),description=document.getElementById("newClassDescription").value.trim(),minAge=Number(document.getElementById("newClassMin").value),maxAge=Number(document.getElementById("newClassMax").value),capacity=Number(document.getElementById("newClassCapacity").value),teacherUid=document.getElementById("newClassTeacher").value||null;if(!name||!Number.isFinite(minAge)||!Number.isFinite(maxAge)||maxAge<minAge||!Number.isInteger(capacity)||capacity<1){portalNotice("Complete the class name, age range, and capacity.");return;}await db.collection("classes").add({name,description,minAge,maxAge,capacity,minEnrollment:Number(document.getElementById("newMinEnrollment").value)||0,instructorName:document.getElementById("newInstructorName").value.trim(),cost:document.getElementById("newClassCost").value.trim(),classLength:document.getElementById("newClassLength").value.trim(),prerequisites:document.getElementById("newClassPrereq").value.trim(),supplies:document.getElementById("newClassSupplies").value.trim(),parentHelper:document.getElementById("newParentHelper").value.trim(),additionalInfo:document.getElementById("newClassAdditional").value.trim(),questions:[],enrolledCount:0,active:true,teacherUid,createdAt:SERVER_TIME()});showPage("classes");}
-async function editClass(id){const ref=db.collection("classes").doc(id),s=await ref.get(),c=s.data();if(!c)return;const fields=[['Class name','name'],['Description','description'],['Instructor name','instructorName'],['Cost','cost'],['Class length','classLength'],['Minimum age','minAge'],['Maximum age','maxAge'],['Minimum enrollment','minEnrollment'],['Capacity','capacity'],['Prerequisites','prerequisites'],['Supplies','supplies'],['Parent helper information','parentHelper'],['Additional information','additionalInfo']];const patch={};for(const [label,key] of fields){const v=portalPromptDisabled(label+':',c[key]??'');if(v===null)return;patch[key]=['minAge','maxAge','minEnrollment','capacity'].includes(key)?Number(v):v;}if(!Number.isInteger(patch.capacity)||patch.capacity<(c.enrolledCount||0)||patch.maxAge<patch.minAge){portalNotice('Check the capacity and age range.');return;}await ref.update(patch);await editClassQuestions(id);}
-async function editClassQuestions(id){const ref=db.collection("classes").doc(id),snap=await ref.get(),c=snap.data();if(!c)return;let qs=c.questions||[];while(true){const action=portalPromptDisabled(`Registration questions for ${c.name}\nCurrent questions:\n${qs.map((q,i)=>`${i+1}. ${q.label} (${q.type}${q.required?", required":""})`).join("\n")||"None"}\n\nType ADD, REMOVE, or DONE:`,'DONE');if(!action||action.toUpperCase()==='DONE')break;if(action.toUpperCase()==='ADD'){const label=portalPromptDisabled('Question wording:');if(!label)continue;const type=(portalPromptDisabled('Type: short, paragraph, yesno, dropdown, checkbox','short')||'short').toLowerCase();if(!['short','paragraph','yesno','dropdown','checkbox'].includes(type)){portalNotice('Invalid type.');continue;}let options=[];if(type==='dropdown'||type==='checkbox')options=(portalPromptDisabled('Enter choices separated by commas:')||'').split(',').map(x=>x.trim()).filter(Boolean);const required=portalConfirm('Is this question required?');qs.push({id:'q_'+Date.now(),label,type,options,required});}else if(action.toUpperCase()==='REMOVE'){const n=Number(portalPromptDisabled('Question number to remove:'));if(Number.isInteger(n)&&n>0&&n<=qs.length)qs.splice(n-1,1);}}await ref.update({questions:qs});portalNotice('Class registration questions saved.');showPage('classes');}
-async function renderCustomQuestions(questions){let answers={};for(const q of questions||[]){let val='';if(q.type==='yesno'){const a=portalPromptDisabled(q.label+' (yes/no):');if(a===null)return null;val=a;}else if(q.type==='dropdown'||q.type==='checkbox'){const a=portalPromptDisabled(q.label+'\n'+(q.options||[]).map((x,i)=>`${i+1}. ${x}`).join('\n')+'\nEnter choice number(s), comma separated:');if(a===null)return null;val=a.split(',').map(x=>q.options[Number(x.trim())-1]).filter(Boolean);}else{val=portalPromptDisabled(q.label);if(val===null)return null;}if(q.required&&(!val||(Array.isArray(val)&&!val.length))){portalNotice('This question is required: '+q.label);return null;}answers[q.id]={question:q.label,answer:val};}return answers;}
-async function registerForClass(classId){try{const familyRef=db.collection('families').doc(currentUser.uid),classRef=db.collection('classes').doc(classId),familySnap=await familyRef.get();if(!familySnap.exists)throw new Error('Family account not found.');const family=familySnap.data();if(!isApproved(family))throw new Error('Your family account is not approved.');const sem=currentSemester(),conductRef=db.collection('agreements').doc(`${currentUser.uid}_${sem}`),conduct=await conductRef.get();const policySnap=await db.collection('settings').doc('policies').get(),policyVersion=policySnap.exists?(policySnap.data().codeVersion||'1'):'1';if(!conduct.exists||conduct.data().accepted!==true||conduct.data().policyVersion!==policyVersion){portalNotice('Please review and sign the current Family Code of Conduct before registering.');showPage('conduct');return;}const kids=family.children||[];if(!kids.length)throw new Error('Add students to your family profile first.');const list=kids.map((c,i)=>`${i+1}. ${childLabel(c)} — Age ${c.dateOfBirth?ageFromDob(c.dateOfBirth):c.age}`).join('\n'),choice=portalPromptDisabled('Which student?\n'+list+'\nEnter student number:');if(choice===null)return;const i=Number(choice)-1;if(!Number.isInteger(i)||i<0||i>=kids.length)throw new Error('Choose a valid student.');const student=kids[i],age=student.dateOfBirth?ageFromDob(student.dateOfBirth):student.age,studentId=`${currentUser.uid}_${childId(student,i)}`,regId=`${currentUser.uid}__${childId(student,i)}__${classId}`,regRef=db.collection('registrations').doc(regId),settingsRef=db.collection('settings').doc('registration');const clSnap=await classRef.get();if(!clSnap.exists)throw new Error('Class not found.');const cl=clSnap.data();if(age<cl.minAge||age>cl.maxAge)throw new Error('Student does not meet this class age range.');const answers=await renderCustomQuestions(cl.questions||[]);if(answers===null)return;await db.runTransaction(async tx=>{const [f,c,r,st]=await Promise.all([tx.get(familyRef),tx.get(classRef),tx.get(regRef),tx.get(settingsRef)]);if(!f.exists||!isApproved(f.data()))throw new Error('Family is not approved.');if(r.exists)throw new Error('This student is already registered for this class.');if(!c.exists||c.data().active!==true)throw new Error('Class is not active.');const w=st.exists?st.data():{};const now=Date.now(),p=w.priorityOpenAt?.toDate?.().getTime(),g=w.generalOpenAt?.toDate?.().getTime(),end=w.closeAt?.toDate?.().getTime();if(w.enabled!==true||(end&&now>end))throw new Error('Registration is closed.');const returning=f.data().returningFamily===true;if(!(returning&&p&&now>=p)&&!(g&&now>=g))throw new Error('Registration is not open for your family yet.');const data=c.data(),count=Number(data.enrolledCount||0),status=count<Number(data.capacity)?'registered':'waitlisted',privateSnap=await tx.get(db.collection('studentPrivate').doc(studentId));tx.set(regRef,{familyId:currentUser.uid,studentId,student,studentName:childLabel(student),studentAge:age,classId,className:data.name,teacherUid:data.teacherUid||null,status,answers,studentInfo:privateSnap.exists?privateSnap.data():{},semester:sem,createdAt:SERVER_TIME()});if(status==='registered')tx.update(classRef,{enrolledCount:count+1,lastRegistrationId:regId});});portalNotice('Registration submitted.');showPage('registrations');}catch(e){portalNotice(e.message||'Unable to register.');}}
-async function conductPage(content){const sem=currentSemester(),ref=db.collection('agreements').doc(`${currentUser.uid}_${sem}`),s=await ref.get(),policy=await db.collection('settings').doc('policies').get(),p=policy.exists?policy.data():{},text=p.codeOfConduct||'Please contact an administrator for the current Code of Conduct.';content.innerHTML=`<div class="card"><h2>Family Code of Conduct</h2><p class="small">Semester: ${escapeHTML(sem)}</p><div class="notice">${escapeHTML(text).replace(/\n/g,'<br>')}</div>${s.exists&&s.data().accepted&&s.data().policyVersion===(p.codeVersion||'1')?`<div class="notice success">Signed by ${escapeHTML(s.data().parentName||'Parent')} on ${escapeHTML(fmtDate(s.data().signedAt))}.</div>`:`<label>Parent / Guardian Full Name</label><input id="conductName"><label><input type="checkbox" id="conductAgree" class="inline" style="width:auto"> I have read and agree to the Family Code of Conduct for this semester.</label><button onclick="signConduct()">Sign Code of Conduct</button>`}</div>`;}
-async function signConduct(){const name=document.getElementById('conductName').value.trim();if(!name||!document.getElementById('conductAgree').checked){portalNotice('Enter your name and check the agreement box.');return;}const sem=currentSemester();await db.collection('agreements').doc(`${currentUser.uid}_${sem}`).set({familyId:currentUser.uid,semester:sem,parentName:name,accepted:true,signedAt:SERVER_TIME(),policyVersion:(await db.collection('settings').doc('policies').get()).data()?.codeVersion||'1'},{merge:true});showPage('conduct');}
-async function policiesPage(content){const s=await db.collection('settings').doc('policies').get(),p=s.exists?s.data():{};content.innerHTML=`<div class="card"><h2>Policies & Agreements</h2><h3>Family Code of Conduct</h3><label>Policy text</label><textarea id="policyConduct" rows="10">${escapeHTML(p.codeOfConduct||'')}</textarea><label>Policy version</label><input id="policyVersion" value="${escapeHTML(p.codeVersion||'1')}"><hr><h3>Teacher Contract</h3><label>Contract text</label><textarea id="policyTeacher" rows="10">${escapeHTML(p.teacherContract||'')}</textarea><label>Teacher contract version</label><input id="teacherVersion" value="${escapeHTML(p.teacherVersion||'1')}"><button onclick="savePolicies()">Save Policies</button></div>`;}
-async function savePolicies(){await db.collection('settings').doc('policies').set({codeOfConduct:document.getElementById('policyConduct').value,codeVersion:document.getElementById('policyVersion').value.trim()||'1',teacherContract:document.getElementById('policyTeacher').value,teacherVersion:document.getElementById('teacherVersion').value.trim()||'1',updatedAt:SERVER_TIME(),updatedBy:currentUser.uid},{merge:true});portalNotice('Policies saved.');showPage('policies');}
-async function teacherContractPage(content){const pSnap=await db.collection('settings').doc('policies').get(),p=pSnap.exists?pSnap.data():{},ref=db.collection('teacherAgreements').doc(currentUser.uid),s=await ref.get();content.innerHTML=`<div class="card"><h2>Teacher Contract</h2><div class="notice">${escapeHTML(p.teacherContract||'The teacher contract has not yet been added. Please contact an administrator.').replace(/\n/g,'<br>')}</div>${s.exists&&s.data().accepted&&s.data().version===(p.teacherVersion||'1')?`<div class="notice success">Contract accepted on ${escapeHTML(fmtDate(s.data().signedAt))}.</div>`:`<label>Full Name</label><input id="teacherSignName"><label><input id="teacherSignAgree" type="checkbox" class="inline" style="width:auto"> I have read and agree to the Teacher Contract.</label><button onclick="signTeacherContract()">Accept Teacher Contract</button>`}</div>`;}
-async function signTeacherContract(){const name=document.getElementById('teacherSignName').value.trim();if(!name||!document.getElementById('teacherSignAgree').checked){portalNotice('Enter your name and agree to the contract.');return;}const p=(await db.collection('settings').doc('policies').get()).data()||{};await db.collection('teacherAgreements').doc(currentUser.uid).set({teacherUid:currentUser.uid,name,accepted:true,version:p.teacherVersion||'1',signedAt:SERVER_TIME()},{merge:true});showPage('teachercontract');}
-async function schedulePage(content){const ref=db.collection('settings').doc('schedule'),s=await ref.get(),x=s.exists?s.data():{};let html=`<div class="card"><h2>Semester Schedule</h2>`;if(currentRole==='admin')html+=`<label>Semester</label><input id="scheduleSemester" value="${escapeHTML(x.semester||currentSemester())}"><label>Google Drive schedule link (PDF or document)</label><input id="scheduleUrl" type="url" value="${escapeHTML(x.url||'')}" placeholder="Paste a shareable Google Drive link"><label>Schedule notes</label><textarea id="scheduleNotes">${escapeHTML(x.notes||'')}</textarea><button onclick="saveSchedule()">Save Schedule</button>`;html+=x.url?`<p><a href="${escapeHTML(x.url)}" target="_blank" rel="noopener">Open / View Semester Schedule</a></p>`:'<p>No schedule has been posted yet.</p>';html+=`<div class="notice">${escapeHTML(x.notes||'')}</div></div>`;content.innerHTML=html;}
-async function saveSchedule(){const url=document.getElementById('scheduleUrl').value.trim();if(url&&!/^https:\/\//i.test(url)){portalNotice('Enter a valid https:// link.');return;}await db.collection('settings').doc('schedule').set({semester:document.getElementById('scheduleSemester').value.trim(),url,notes:document.getElementById('scheduleNotes').value.trim(),updatedAt:SERVER_TIME(),updatedBy:currentUser.uid},{merge:true});portalNotice('Schedule saved.');showPage('schedule');}
-async function registrationsPage(content){let q=db.collection('registrations');if(currentRole==='family')q=q.where('familyId','==',currentUser.uid);if(currentRole==='teacher')q=q.where('teacherUid','==',currentUser.uid);const snap=await q.get();let html=`<div class="card"><h2>${currentRole==='family'?'My Registrations':'Class Registrations'}</h2>`;if(snap.empty)html+='<p>No registrations yet.</p>';for(const d of snap.docs){const r=d.data();html+=`<div class="item"><h3>${escapeHTML(r.className)}</h3><p>${escapeHTML(r.studentName)} · ${escapeHTML(r.status)}</p>`;if(r.answers)for(const a of Object.values(r.answers))html+=`<p><strong>${escapeHTML(a.question)}:</strong> ${escapeHTML(Array.isArray(a.answer)?a.answer.join(', '):a.answer)}</p>`;if(currentRole==='teacher'||currentRole==='admin'){const child=r.studentInfo||{};html+=`<div class="notice"><strong>Student information for this class</strong><p>Injuries: ${escapeHTML(child.injuries||'None listed')}</p><p>Allergies: ${escapeHTML(child.allergies||'None listed')} · EpiPen: ${escapeHTML(child.epipen||'Not specified')}</p><p>Accommodations: ${escapeHTML(child.accommodations||'None listed')}</p></div>`;}if(currentRole==='admin'&&r.status==='waitlisted')html+=`<button class="gold" onclick="promoteWaitlist('${d.id}')">Promote from Waitlist</button>`;if(currentRole==='admin')html+=`<button class="danger" onclick="cancelRegistration('${d.id}')">Cancel Registration</button>`;html+='</div>';}content.innerHTML=html+'</div>';}
-
-
-
-/* ===== INLINE-ONLY PORTAL INTERACTIONS: NO BROWSER DIALOGS ===== */
-function portalNotice(message,type="error"){
-  const root=document.getElementById("dashboardContent")||document.getElementById("loginScreen");
-  if(!root)return;
-  let box=document.getElementById("portalInlineNotice");
-  if(!box){box=document.createElement("div");box.id="portalInlineNotice";box.className="notice";root.prepend(box);}
-  box.className="notice "+(type||"");box.textContent=String(message||"");box.scrollIntoView({behavior:"smooth",block:"nearest"});
-}
-function portalConfirm(message){portalNotice(message+" This action will proceed without a browser confirmation.","notice");return true;}
-function portalPromptDisabled(){return null;}
-function inlineEditor(title,fields,onSave,backPage){
-  const root=document.getElementById("dashboardContent");
-  const fieldHtml=fields.map((f,i)=>{
-    const id="inlineField"+i, val=escapeHTML(f.value??"");
-    if(f.type==="textarea")return `<label for="${id}">${escapeHTML(f.label)}</label><textarea id="${id}" rows="${f.rows||3}" ${f.required?"required":""}>${val}</textarea>`;
-    if(f.type==="select")return `<label for="${id}">${escapeHTML(f.label)}</label><select id="${id}" ${f.required?"required":""}>${(f.options||[]).map(o=>`<option value="${escapeHTML(o.value)}" ${String(o.value)===String(f.value)?"selected":""}>${escapeHTML(o.label)}</option>`).join("")}</select>`;
-    return `<label for="${id}">${escapeHTML(f.label)}</label><input id="${id}" type="${f.type||"text"}" value="${val}" ${f.required?"required":""} ${f.min!==undefined?`min="${f.min}"`:""} ${f.max!==undefined?`max="${f.max}"`:""}>`;
-  }).join("");
-  root.innerHTML=`<div class="card"><h2>${escapeHTML(title)}</h2><p class="small">Complete the fields below. This form appears directly on the portal page.</p><div id="inlineFormMessage"></div><form id="portalInlineForm">${fieldHtml}<button type="submit">Save</button><button type="button" class="light" id="inlineCancel">Cancel</button></form></div>`;
-  document.getElementById("inlineCancel").onclick=()=>showPage(backPage||currentPage);
-  document.getElementById("portalInlineForm").onsubmit=async ev=>{ev.preventDefault();const values=fields.map((f,i)=>document.getElementById("inlineField"+i).value);try{await onSave(values);}catch(e){const m=document.getElementById("inlineFormMessage");if(m)m.innerHTML=`<div class="notice error">${escapeHTML(e.message||"Unable to save changes.")}</div>`;}};
-  root.scrollIntoView({behavior:"smooth",block:"start"});
-}
-async function editMyChild(i){
- const ref=db.collection("families").doc(currentUser.uid),snap=await ref.get(),kids=snap.data().children||[],c=kids[i];if(!c)return;
- inlineEditor("Edit Student",[{label:"First name",value:c.firstName,required:true},{label:"Last name",value:c.lastName,required:true},{label:"Age",type:"number",value:c.age,min:1,max:25,required:true}],async v=>{const age=Number(v[2]);if(!v[0].trim()||!v[1].trim()||!Number.isInteger(age)||age<1||age>25)throw Error("Enter a first name, last name, and valid age.");kids[i]={...c,firstName:v[0].trim(),lastName:v[1].trim(),age};await ref.update({children:kids});currentFamily=(await ref.get()).data();showPage("students");},"students");
-}
-async function editClass(id){
-  const ref=db.collection("classes").doc(id);
-  const snap=await ref.get();
-
-  if(!snap.exists)return;
-
-  const c=snap.data();
-  const teachersSnap=await db.collection("teachers").get();
-
-  const teacherOptions=[
-    {value:"",label:"Unassigned"},
-    ...teachersSnap.docs
-      .filter(d=>d.data().active===true)
-      .map(d=>({
-        value:d.id,
-        label:d.data().name||d.data().email||d.id
-      }))
-  ];
-
-  const fields=[
-    {label:"Class name",key:"name",type:"text"},
-    {label:"Description",key:"description",type:"textarea"},
-    {label:"Instructor name",key:"instructorName",type:"text"},
-    {label:"Cost",key:"cost",type:"text"},
-    {label:"Class length",key:"classLength",type:"text"},
-    {label:"Minimum age",key:"minAge",type:"number"},
-    {label:"Maximum age",key:"maxAge",type:"number"},
-    {label:"Minimum enrollment",key:"minEnrollment",type:"number"},
-    {label:"Capacity",key:"capacity",type:"number"},
-    {label:"Prerequisites",key:"prerequisites",type:"textarea"},
-    {label:"Supplies",key:"supplies",type:"textarea"},
-    {label:"Parent helper information",key:"parentHelper",type:"textarea"},
-    {label:"Additional information",key:"additionalInfo",type:"textarea"}
-  ];
-
-  const editorFields=fields.map(f=>({
-    label:f.label,
-    type:f.type,
-    value:c[f.key]??"",
-    required:["name","capacity","minAge","maxAge"].includes(f.key)
-  }));
-
-  editorFields.push({
-    label:"Assigned Teacher",
-    type:"select",
-    value:c.teacherUid||"",
-    options:teacherOptions
-  });
-
-  inlineEditor(
-    "Edit Class",
-    editorFields,
-    async v=>{
-      const patch={};
-
-      fields.forEach((f,i)=>{
-        patch[f.key]=f.type==="number"
-          ? Number(v[i])
-          : v[i].trim();
-      });
-
-      patch.teacherUid=v[fields.length]||null;
-
-      if(
-        !patch.name||
-        !Number.isInteger(patch.capacity)||
-        patch.capacity<(c.enrolledCount||0)||
-        !Number.isInteger(patch.minAge)||
-        !Number.isInteger(patch.maxAge)||
-        patch.minAge<1||
-        patch.maxAge<patch.minAge
-      ){
-        throw Error(
-          "Check the class name, age range, and capacity. Capacity cannot be lower than current enrollment."
-        );
-      }
-
-      await ref.update(patch);
-
-      await editClassQuestions(id);
-    },
-    "classes"
-  );
-}
-async function editClassQuestions(id){
- const ref=db.collection("classes").doc(id),snap=await ref.get();if(!snap.exists)return;const c=snap.data(),qs=[...(c.questions||[])];
- const draw=()=>{const root=document.getElementById("dashboardContent");root.innerHTML=`<div class="card"><h2>Registration Questions: ${escapeHTML(c.name)}</h2><p class="small">Add questions families must answer when registering. Changes are saved together.</p><div id="questionRows">${qs.map((q,i)=>questionRow(q,i)).join("")}</div><button type="button" class="light" onclick="addQuestionRow()">+ Add Question</button><button type="button" onclick="saveQuestionEditor('${id}')">Save Questions</button><button type="button" class="light" onclick="showPage('classes')">Cancel</button></div>`;};
- window._portalQuestionDraft=qs;window._portalQuestionDraw=draw;draw();
-}
-function questionRow(q,i){return `<div class="item question-row" data-index="${i}"><label>Question wording</label><input class="q-label" value="${escapeHTML(q.label||"")}" required><div class="row"><div><label>Answer type</label><select class="q-type"><option value="short" ${q.type==="short"?"selected":""}>Short answer</option><option value="paragraph" ${q.type==="paragraph"?"selected":""}>Long answer</option><option value="yesno" ${q.type==="yesno"?"selected":""}>Yes / No</option><option value="dropdown" ${q.type==="dropdown"?"selected":""}>Dropdown</option><option value="checkbox" ${q.type==="checkbox"?"selected":""}>Checkbox choices</option></select></div><div><label>Choices (for dropdown / checkbox, comma separated)</label><input class="q-options" value="${escapeHTML((q.options||[]).join(", "))}"></div></div><label><input class="q-required inline" type="checkbox" style="width:auto" ${q.required?"checked":""}> Required</label><button type="button" class="danger" onclick="this.closest('.question-row').remove()">Remove Question</button></div>`;}
-function addQuestionRow(){const qs=window._portalQuestionDraft||[];qs.push({id:"q_"+Date.now(),label:"",type:"short",options:[],required:false});window._portalQuestionDraft=qs;window._portalQuestionDraw();}
-async function saveQuestionEditor(id){const rows=[...document.querySelectorAll(".question-row")],questions=[];for(const row of rows){const label=row.querySelector(".q-label").value.trim(),type=row.querySelector(".q-type").value,options=row.querySelector(".q-options").value.split(",").map(x=>x.trim()).filter(Boolean);if(!label){portalNotice("Every question needs wording.");return;}if((type==="dropdown"||type==="checkbox")&&!options.length){portalNotice("Add at least one choice for each dropdown or checkbox question.");return;}questions.push({id:"q_"+Math.random().toString(36).slice(2),label,type,options,required:row.querySelector(".q-required").checked});}await db.collection("classes").doc(id).update({questions});portalNotice("Registration questions saved.","success");showPage("classes");}
-async function registerForClass(classId){
- try{const [familySnap,classSnap,policySnap,settingsSnap]=await Promise.all([db.collection("families").doc(currentUser.uid).get(),db.collection("classes").doc(classId).get(),db.collection("settings").doc("policies").get(),db.collection("settings").doc("registration").get()]);if(!familySnap.exists)throw Error("Family account not found.");const family=familySnap.data();if(!isApproved(family))throw Error("Your family account is not approved yet.");const sem=currentSemester(),agreement=await db.collection("agreements").doc(`${currentUser.uid}_${sem}`).get(),policyVersion=policySnap.exists?(policySnap.data().codeVersion||"1"):"1";if(!agreement.exists||agreement.data().accepted!==true||agreement.data().policyVersion!==policyVersion){portalNotice("Please review and sign the current Family Code of Conduct before registering.");showPage("conduct");return;}if(!classSnap.exists)throw Error("Class not found.");const cl=classSnap.data(),kids=family.children||[];if(!kids.length)throw Error("Add students to your family profile first.");const eligible=kids.map((k,i)=>({k,i,age:k.dateOfBirth?ageFromDob(k.dateOfBirth):k.age})).filter(x=>x.age>=cl.minAge&&x.age<=cl.maxAge);if(!eligible.length)throw Error("None of the students in your family meet this class age range.");
- const questionHtml=(cl.questions||[]).map((q,i)=>{const id="regQ"+i,required=q.required?"required":"";if(q.type==="yesno")return `<label>${escapeHTML(q.label)}${q.required?" *":""}</label><select id="${id}" ${required}><option value="">Choose</option><option value="Yes">Yes</option><option value="No">No</option></select>`;if(q.type==="dropdown")return `<label>${escapeHTML(q.label)}${q.required?" *":""}</label><select id="${id}" ${required}><option value="">Choose</option>${(q.options||[]).map(o=>`<option>${escapeHTML(o)}</option>`).join("")}</select>`;if(q.type==="checkbox")return `<fieldset><legend>${escapeHTML(q.label)}${q.required?" *":""}</legend>${(q.options||[]).map((o,j)=>`<label><input class="inline reg-check-${i}" type="checkbox" value="${escapeHTML(o)}" style="width:auto"> ${escapeHTML(o)}</label>`).join("")}</fieldset>`;return `<label>${escapeHTML(q.label)}${q.required?" *":""}</label>${q.type==="paragraph"?`<textarea id="${id}" ${required}></textarea>`:`<input id="${id}" ${required}>`}`;}).join("");
- document.getElementById("dashboardContent").innerHTML=`<div class="card"><h2>Register for ${escapeHTML(cl.name)}</h2><label>Choose student</label><select id="registerStudent">${eligible.map(x=>`<option value="${x.i}">${escapeHTML(childLabel(x.k))} — Age ${escapeHTML(x.age)}</option>`).join("")}</select>${questionHtml}<div id="registerMessage"></div><button onclick="submitInlineRegistration('${classId}')">Submit Registration</button><button class="light" onclick="showPage('classes')">Cancel</button></div>`;window._registrationQuestions=cl.questions||[];
- }catch(e){portalNotice(e.message||"Unable to start registration.");}
-}
-async function submitInlineRegistration(classId){
- try{const familyRef=db.collection("families").doc(currentUser.uid),classRef=db.collection("classes").doc(classId),familySnap=await familyRef.get(),classSnap=await classRef.get();if(!familySnap.exists||!classSnap.exists)throw Error("Family or class could not be found.");const family=familySnap.data(),cl=classSnap.data(),i=Number(document.getElementById("registerStudent").value),student=(family.children||[])[i];if(!student)throw Error("Choose a student.");const age=student.dateOfBirth?ageFromDob(student.dateOfBirth):student.age;if(age<cl.minAge||age>cl.maxAge)throw Error("This student does not meet the class age range.");const answers={};for(let n=0;n<(window._registrationQuestions||[]).length;n++){const q=window._registrationQuestions[n];let answer;if(q.type==="checkbox")answer=[...document.querySelectorAll(".reg-check-"+n+":checked")].map(x=>x.value);else answer=document.getElementById("regQ"+n)?.value??"";if(q.required&&(!answer||(Array.isArray(answer)&&!answer.length)))throw Error("Please answer: "+q.label);answers[q.id]={question:q.label,answer};}
- const sem=currentSemester(),studentId=`${currentUser.uid}_${childId(student,i)}`,regId=`${currentUser.uid}__${childId(student,i)}__${classId}`,regRef=db.collection("registrations").doc(regId),settingsRef=db.collection("settings").doc("registration");await db.runTransaction(async tx=>{const [f,c,r,st,priv]=await Promise.all([tx.get(familyRef),tx.get(classRef),tx.get(regRef),tx.get(settingsRef),tx.get(db.collection("studentPrivate").doc(studentId))]);if(!f.exists||!isApproved(f.data()))throw Error("Family is not approved.");if(r.exists)throw Error("This student is already registered for this class.");if(!c.exists||c.data().active!==true)throw Error("Class is not active.");const w=st.exists?st.data():{},now=Date.now(),p=w.priorityOpenAt?.toDate?.().getTime(),g=w.generalOpenAt?.toDate?.().getTime(),end=w.closeAt?.toDate?.().getTime(),returning=f.data().returningFamily===true;if(w.enabled!==true||(end&&now>end))throw Error("Registration is closed.");if(!(returning&&p&&now>=p)&&!(g&&now>=g))throw Error("Registration is not open for your family yet.");const data=c.data(),count=Number(data.enrolledCount||0),status=count<Number(data.capacity)?"registered":"waitlisted";tx.set(regRef,{familyId:currentUser.uid,studentId,student,studentName:childLabel(student),studentAge:age,classId,className:data.name,teacherUid:data.teacherUid||null,status,answers,studentInfo:priv.exists?priv.data():{},semester:sem,createdAt:SERVER_TIME()});if(status==="registered")tx.update(classRef,{enrolledCount:count+1,lastRegistrationId:regId});});portalNotice("Registration submitted successfully.","success");showPage("registrations");
- }catch(e){const m=document.getElementById("registerMessage");if(m)m.innerHTML=`<div class="notice error">${escapeHTML(e.message||"Unable to register.")}</div>`;else portalNotice(e.message||"Unable to register.");}
-}
-async function editFamily(id){const ref=db.collection("families").doc(id),s=await ref.get();if(!s.exists)return;const f=s.data();inlineEditor("Edit Family",[{label:"Parent first name",value:f.parentFirstName,required:true},{label:"Parent last name",value:f.parentLastName,required:true},{label:"Phone",value:f.phone}],async v=>{if(!v[0].trim()||!v[1].trim())throw Error("Enter the parent's first and last name.");await ref.update({parentFirstName:v[0].trim(),parentLastName:v[1].trim(),phone:v[2].trim()});showPage("families");},"families");}
-async function addStudentForFamily(id){inlineEditor("Add Student to Family",[{label:"Child first name",required:true},{label:"Child last name",required:true},{label:"Age",type:"number",min:1,max:25,required:true}],async v=>{const age=Number(v[2]);if(!v[0].trim()||!v[1].trim()||!Number.isInteger(age)||age<1||age>25)throw Error("Enter a valid name and age.");const ref=db.collection("families").doc(id),s=await ref.get(),kids=s.data().children||[];kids.push({childId:"c_"+Date.now(),firstName:v[0].trim(),lastName:v[1].trim(),age});await ref.update({children:kids});showPage("families");},"families");}
-async function editFamilyStudent(id,i){const ref=db.collection("families").doc(id),s=await ref.get(),kids=s.data().children||[],c=kids[i];if(!c)return;inlineEditor("Edit Student",[{label:"First name",value:c.firstName,required:true},{label:"Last name",value:c.lastName,required:true},{label:"Age",type:"number",value:c.age,min:1,max:25,required:true}],async v=>{const age=Number(v[2]);if(!v[0].trim()||!v[1].trim()||!Number.isInteger(age)||age<1||age>25)throw Error("Enter a valid name and age.");kids[i]={...c,firstName:v[0].trim(),lastName:v[1].trim(),age};await ref.update({children:kids});showPage("families");},"families");}
-async function toggleClass(id,isActive){await db.collection("classes").doc(id).update({active:!isActive});portalNotice(isActive?"Class deactivated.":"Class activated.","success");showPage("classes");}
-async function approveFamily(id){await db.collection("families").doc(id).update({status:"approved",approved:true});portalNotice("Family approved.","success");showPage("families");}
-async function cancelRegistration(id){const ref=db.collection("registrations").doc(id);await db.runTransaction(async tx=>{const r=await tx.get(ref);if(!r.exists)return;const data=r.data();if(data.status==="registered"){const cr=db.collection("classes").doc(data.classId),c=await tx.get(cr);if(c.exists)tx.update(cr,{enrolledCount:Math.max(0,(c.data().enrolledCount||0)-1)});}tx.delete(ref);});portalNotice("Registration canceled.","success");showPage("registrations");}
-
-</script>
-</body>
-</html>
-
-/* ===== ANCHOR + ASPEN PORTAL ENHANCEMENTS ===== */
-
 function portalHasRole(role) {
   if (typeof hasRole === "function") return hasRole(role);
   return currentRole === role;
@@ -3822,15 +3512,16 @@ async function submitInlineRegistration(classId) {
     const agreementRef = db.collection("agreements")
       .doc(`${currentUser.uid}_${sem}`);
     const policyRef = db.collection("settings").doc("policies");
+    const privateRef = db.collection("studentPrivate").doc(studentId);
 
     await db.runTransaction(async tx => {
-      const [f, c, r, settings, agreement, policy] = await Promise.all([
+      const [f, c, r, settings, agreement, policy, privateSnap] = await Promise.all([
         tx.get(familyRef),
         tx.get(classRef),
         tx.get(regRef),
         tx.get(settingsRef),
         tx.get(agreementRef),
-        tx.get(policyRef)
+        tx.get(policyRef), tx.get(privateRef)
       ]);
 
       if (!f.exists || !isApproved(f.data())) {
@@ -3889,7 +3580,8 @@ async function submitInlineRegistration(classId) {
       tx.set(regRef, {
         familyId: currentUser.uid,
         studentId,
-        student,
+        student: {childId:sid, firstName:student.firstName||"", lastName:student.lastName||"", age},
+        studentInfo: Object.fromEntries(["injuries","allergies","epipen","accommodations"].map(k=>[k,privateSnap.exists?(privateSnap.data()[k]||""):""])),
         studentName: childLabel(student),
         studentAge: age,
         classId,
@@ -4575,3 +4267,5 @@ async function cancelRegistration(id) {
 }
 
 /* ===== END ANCHOR + ASPEN PORTAL ENHANCEMENTS ===== */
+
+</script></body></html>
