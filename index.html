@@ -196,42 +196,113 @@ auth.onAuthStateChanged(async user=>{
 });
 async function loadUserRole(){
   if(!currentUser)return;
+
   try{
-    const uid=currentUser.uid,admin=await db.collection("admins").doc(uid).get();
-    if(admin.exists&&admin.data().active!==false){currentRole="admin";showDashboard();return;}
-    const teacher=await db.collection("teachers").doc(uid).get();
-    if(teacher.exists&&teacher.data().active===true){currentRole="teacher";showDashboard();return;}
-    const family=await db.collection("families").doc(uid).get();
-    if(family.exists){
-      currentFamily=family.data();
-      if(!isApproved(currentFamily)){
-        document.getElementById("dashboardTitle").textContent="Account Pending Approval";
-        document.getElementById("navigation").innerHTML="";
-        setContent(`<div class="card"><h2>Welcome to Anchor + Aspen</h2><p>Your family account is awaiting administrator approval. You will be able to access the portal once it is approved.</p></div>`);
-        return;
-      }
-      currentRole="family";showDashboard();return;
+    const uid=currentUser.uid;
+
+    const [adminSnap,teacherSnap,familySnap]=await Promise.all([
+      db.collection("admins").doc(uid).get(),
+      db.collection("teachers").doc(uid).get(),
+      db.collection("families").doc(uid).get()
+    ]);
+
+    currentRoles=[];
+    currentFamily=null;
+
+    if(adminSnap.exists && adminSnap.data().active!==false){
+      currentRoles.push("admin");
     }
-    // The Firebase login may remain after an administrator deletes a family profile.
-    // Let that signed-in person submit a fresh family profile using the same UID/email.
+
+    if(teacherSnap.exists && teacherSnap.data().active===true){
+      currentRoles.push("teacher");
+    }
+
+    if(familySnap.exists){
+      currentFamily=familySnap.data();
+
+      if(isFamilyEnabled(currentFamily) && isApproved(currentFamily)){
+        currentRoles.push("family");
+      }
+    }
+
+    // Keep currentRole for older functions that still use it.
+    currentRole=hasRole("admin")?"admin":
+                hasRole("teacher")?"teacher":
+                hasRole("family")?"family":null;
+
+    // A pending family account may still have teacher or admin access.
+    if(familySnap.exists &&
+       !isApproved(familySnap.data()) &&
+       !hasRole("admin") &&
+       !hasRole("teacher")){
+
+      document.getElementById("dashboardTitle").textContent=
+        "Account Pending Approval";
+
+      document.getElementById("navigation").innerHTML="";
+
+      setContent(`
+        <div class="card">
+          <h2>Welcome to Anchor + Aspen</h2>
+          <p>Your family account is awaiting administrator approval.</p>
+        </div>
+      `);
+
+      return;
+    }
+
+    if(currentRoles.length){
+      showDashboard();
+      return;
+    }
+
+    // No active portal role. Preserve the existing ability to set up
+    // a family profile when the Firebase login remains active.
     document.getElementById("appScreen").classList.add("hidden");
     document.getElementById("loginScreen").classList.remove("hidden");
+
     document.getElementById("email").value=currentUser.email||"";
     document.getElementById("email").readOnly=true;
+
     document.getElementById("password").value="";
     document.getElementById("password").disabled=true;
-    document.getElementById("password").previousElementSibling.textContent="You are already signed in";
+    document.getElementById("password").previousElementSibling.textContent=
+      "You are already signed in";
     document.getElementById("password").classList.add("hidden");
-    document.querySelector('#loginScreen button[onclick="login()"]')?.classList.add("hidden");
-    document.querySelector('#loginScreen button[onclick="sendPasswordReset()"]')?.classList.add("hidden");
-    document.querySelector('#loginScreen button[onclick="openSignupForm()"]')?.classList.add("hidden");
+
+    document.querySelector('#loginScreen button[onclick="login()"]')
+      ?.classList.add("hidden");
+
+    document.querySelector('#loginScreen button[onclick="sendPasswordReset()"]')
+      ?.classList.add("hidden");
+
+    document.querySelector('#loginScreen button[onclick="openSignupForm()"]')
+      ?.classList.add("hidden");
+
     document.getElementById("signupForm").classList.remove("hidden");
-    document.getElementById("signupForm").querySelector("h2").textContent="Set Up Your Family Profile";
-    document.getElementById("signupForm").querySelector(".small").textContent="Your login is active, but your previous family profile was deleted. Complete this form to request a new family profile using the same email address.";
-    document.querySelector('#signupForm button[onclick="submitFamilyAccount()"]')?.replaceChildren(document.createTextNode("Submit New Family Profile"));
-    if(!document.getElementById("signupChildren").children.length)addSignupChild();
-    showMessage("loginMessage","You are signed in, but no family profile is attached to this login. Complete the form below to request a new one.","success");
-  }catch(e){setContent(`<div class="notice error">Unable to load your account. ${escapeHTML(e.message)}</div>`);}
+
+    document.getElementById("signupForm").querySelector("h2").textContent=
+      "Set Up Your Family Profile";
+
+    document.getElementById("signupForm").querySelector(".small").textContent=
+      "Your login is active, but no active family profile is attached to it. Complete this form to request a family profile.";
+
+    document.querySelector('#signupForm button[onclick="submitFamilyAccount()"]')
+      ?.replaceChildren(
+        document.createTextNode("Submit New Family Profile")
+      );
+
+    if(!document.getElementById("signupChildren").children.length){
+      addSignupChild();
+    }
+
+  }catch(e){
+    setContent(`
+      <div class="notice error">
+        Unable to load your account. ${escapeHTML(e.message)}
+      </div>
+    `);
+  }
 }
 function showDashboard(){
   const nav=document.getElementById("navigation");
