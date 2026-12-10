@@ -173,7 +173,9 @@ async function homePage(content){
         <h2>Welcome, ${escapeHTML(currentFamily?.parentFirstName||"Anchor + Aspen Family")}</h2>
         <p>Use the portal to manage your family information and class registrations.</p>
         <div class="notice">
-          Day-to-day communication will continue through our family communication platform.
+          Use the Band app for day-to-day communication, announcements and field trip updates.
+          <p><a href="https://band.us/n/a4a8b4Kf79z4b" target="_blank" rel="noopener noreferrer">Anchor + Aspen Co-op Band</a></p>
+          <p><a href="https://band.us/n/a7acb1zeAdJdx" target="_blank" rel="noopener noreferrer">Anchor + Aspen Field Trips Band</a></p>
         </div>
       </div>
     `);
@@ -2926,6 +2928,7 @@ async function classesPage(content) {
           Instructor: ${escapeHTML(c.instructorName || "Assigned teacher")}
           · Ages ${escapeHTML(c.minAge ?? "")}–${escapeHTML(c.maxAge ?? "")}
           · ${escapeHTML(c.classLength || "")}
+          · Time: ${escapeHTML(c.classTime || "To be announced")}
           · Capacity ${escapeHTML(c.capacity ?? "")}
           · Enrolled ${escapeHTML(c.enrolledCount || 0)}
         </p>
@@ -2988,6 +2991,7 @@ function classEditorForm(teacherOptions) {
     <div class="row">
       <div><label>Cost / Tuition</label><input id="newClassCost"></div>
       <div><label>Class Length</label><input id="newClassLength"></div>
+      <div><label>Class Time</label><input id="newClassTime" placeholder="e.g. Thursdays, 11:00 AM–12:00 PM"></div>
       <div><label>Prerequisites</label><input id="newClassPrereq"></div>
     </div>
 
@@ -3042,6 +3046,7 @@ async function addClass() {
     instructorName: document.getElementById("newInstructorName").value.trim(),
     cost: document.getElementById("newClassCost").value.trim(),
     classLength: document.getElementById("newClassLength").value.trim(),
+    classTime: document.getElementById("newClassTime").value.trim(),
     prerequisites: document.getElementById("newClassPrereq").value.trim(),
     supplies: document.getElementById("newClassSupplies").value.trim(),
     parentHelper: document.getElementById("newParentHelper").value.trim(),
@@ -3085,6 +3090,7 @@ async function editClass(id) {
     { label: "Instructor name", key: "instructorName", type: "text" },
     { label: "Cost", key: "cost", type: "text" },
     { label: "Class length", key: "classLength", type: "text" },
+    { label: "Class time", key: "classTime", type: "text" },
     { label: "Minimum age", key: "minAge", type: "number" },
     { label: "Maximum age", key: "maxAge", type: "number" },
     { label: "Minimum enrollment", key: "minEnrollment", type: "number" },
@@ -3906,10 +3912,12 @@ async function registrationsPage(content) {
   }
 
   if (family && !admin && !teacher) {
+    const classDocs = await db.collection("classes").get();
+    const classInfo = new Map(classDocs.docs.map(d => [d.id, d.data()]));
     const f=(await db.collection("families").doc(currentUser.uid).get()).data()||{};
     const groups=new Map((f.children||[]).map((c,i)=>[currentUser.uid+"_"+childId(c,i),{name:childLabel(c),rows:[]} ]));
     for(const doc of registrations){const r=doc.data();const key=r.studentId||r.studentName||doc.id;if(!groups.has(key))groups.set(key,{name:r.studentName||"Student",rows:[]});groups.get(key).rows.push(r);}
-    content.innerHTML=`<div class="card"><h2>My Registrations</h2>${[...groups.values()].map(g=>`<div class="item"><h3>${escapeHTML(g.name)}</h3>${g.rows.length?g.rows.sort((a,b)=>String(a.className||"").localeCompare(String(b.className||""))).map(r=>`<p><strong>${escapeHTML(r.className||"Class")}</strong> · ${statusLabel(r.status)}</p>`).join(""):"<p>No registrations yet.</p>"}</div>`).join("")||"<p>No students yet.</p>"}</div>`;
+    content.innerHTML=`<div class="card"><h2>My Registrations</h2>${[...groups.values()].map(g=>`<div class="item"><h3>${escapeHTML(g.name)}</h3>${g.rows.length?g.rows.sort((a,b)=>String(a.className||"").localeCompare(String(b.className||""))).map(r=>{const c=classInfo.get(r.classId)||{};return `<details class="item"><summary><strong>${escapeHTML(c.name||r.className||"Class")}</strong> · ${statusLabel(r.status)}</summary><p>Class time: ${escapeHTML(c.classTime||"To be announced")}</p><p>Class fee: ${escapeHTML(c.cost||"Not specified")}</p><p>Teacher: ${escapeHTML(c.instructorName||"To be announced")}</p></details>`;}).join(""):"<p>No registrations yet.</p>"}</div>`).join("")||"<p>No students yet.</p>"}</div>`;
     return;
   }
   let html = `
