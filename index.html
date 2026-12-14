@@ -2494,7 +2494,7 @@ function showDashboard() {
   for(const [role,label,links] of groups){
     if(!hasRole(role) && !(role==='family' && (hasRole('teacher')||hasRole('admin'))))continue;
     const d=document.createElement('details');d.className='nav-group';const summary=document.createElement('summary');summary.textContent=label;d.append(summary);
-    if(role==='family'&&!hasRole('family')){const btn=document.createElement('button');btn.textContent=currentFamily?'Family approval / access status':'Create my family profile';btn.onclick=()=>{if(currentFamily){portalNotice('Your family profile requires administrator approval or access.');return;}openSignupForm();};d.append(btn);}
+    if(role==='family'&&!hasRole('family')){const btn=document.createElement('button');btn.textContent=currentFamily?'Family approval / access status':'Create my family profile';btn.onclick=()=>{if(currentFamily){portalNotice('Your family profile requires administrator approval or access.');return;}openExistingFamilyApplication();};d.append(btn);}
     else for(const [page,text] of links){const btn=document.createElement('button');btn.textContent=text;btn.onclick=()=>navigatePortal(role,page);d.append(btn);}
     nav.append(d);
   }
@@ -4271,4 +4271,29 @@ async function editPayment(id){try{const d=await db.collection('registrations').
 async function paymentSummary(uid,docs,classes,f){let total=0,paid=0,unknown=0;const groups=new Map();for(const d of docs){const r=d.data();if(r.familyId!==uid||r.status!=='registered'||(r.semester&&r.semester!==currentSemester()))continue;const c=classes.get(r.classId)||{},n=charge(r,c),aid=r.assistanceCents||0,net=n===null?null:Math.max(0,n-aid),p=r.paidCents??(r.tuitionPaid&&net!==null?net:0);const key=c.teacherUid||r.teacherUid||c.instructorName||'unassigned';if(!groups.has(key))groups.set(key,{name:c.instructorName||'Unassigned instructor',rows:[],balance:0,unknown:0});const g=groups.get(key);if(net===null){unknown++;g.unknown++;}else{total+=net;paid+=p;g.balance+=net-p;}g.rows.push(`<p>${escapeHTML(r.studentName)} — ${escapeHTML(c.name||r.className)}: ${net===null?'Amount to be confirmed':money(net)+' · Paid '+money(p)} ${portalIsAdmin()?paymentEditor(d):''}</p>`);}const kids=f.children||[];const fees=await Promise.all(kids.map((c,i)=>db.collection('semesterFees').doc(currentSemester()+'_'+uid+'_'+childId(c,i)).get()));const feeTotal=kids.length*2500,feePaid=fees.filter(d=>d.data()?.paid===true).length*2500;return `<div class="card payment-summary"><h2>Payment Summary</h2>${[...groups.values()].map(g=>`<h3>${escapeHTML(g.name)}</h3>${g.rows.join('')}<strong>Balance: ${money(g.balance)}${g.unknown?' + unconfirmed charges':''}</strong>`).join('')}<hr><p>Class fees after assistance: ${money(total)}</p><p>Semester registration fees: ${money(feeTotal)} (paid ${money(feePaid)})</p><p>Total known semester cost: ${money(total+feeTotal)}</p><p>Total paid: ${money(paid+feePaid)}</p><h3>Remaining known balance: ${money(total+feeTotal-paid-feePaid)}</h3>${unknown?'<p>Some class charges require confirmation and are not included in totals.</p>':''}<button onclick="window.print()">Print payment summary</button></div>`;}
 const paymentRegistrationsPage=registrationsPage;registrationsPage=async function(content){await paymentRegistrationsPage(content);if(!portalIsFamily()||portalIsAdmin())return;const [rs,cs,f]=await Promise.all([db.collection('registrations').where('familyId','==',currentUser.uid).get(),db.collection('classes').get(),db.collection('families').doc(currentUser.uid).get()]);content.insertAdjacentHTML('afterbegin',await paymentSummary(currentUser.uid,rs.docs,new Map(cs.docs.map(d=>[d.id,d.data()])),f.data()||{}));};
 const paymentFamiliesPage=familiesPage;familiesPage=async function(content){await paymentFamiliesPage(content);if(!portalIsAdmin())return;const [fs,rs,cs]=await Promise.all([db.collection('families').get(),db.collection('registrations').get(),db.collection('classes').get()]);const map=new Map(cs.docs.map(d=>[d.id,d.data()]));const items=content.querySelectorAll('.family-item details');for(let i=0;i<fs.docs.length;i++){const d=fs.docs[i];if(items[i])items[i].insertAdjacentHTML('beforeend',await paymentSummary(d.id,rs.docs,map,d.data()));}};
+
+async function openExistingFamilyApplication(){
+ if(!currentUser || !(hasRole('teacher')||hasRole('admin')))return;
+ portalView=null; currentPage='familyapplication';
+ document.querySelectorAll('.nav-group').forEach(d=>d.open=false);
+ const uid=currentUser.uid;
+ try{
+ const existing=await db.collection('families').doc(uid).get();
+ if(existing.exists){await loadUserRole();portalNotice('Family profile already exists.');return;}
+ if(currentPage!=='familyapplication'||currentUser?.uid!==uid)return;
+ const names=(portalAccountName||currentUser.displayName||'').trim().split(/\s+/);
+ setContent(`<div class="card"><h2>Create Family Profile</h2><p>Use your existing account to apply for family access. Your teaching access will remain available.</p><label>Email</label><p>${escapeHTML(currentUser.email)}</p><label>Parent First Name</label><input id="familyAppFirst" value="${escapeHTML(names.shift()||'')}"><label>Parent Last Name</label><input id="familyAppLast" value="${escapeHTML(names.join(' '))}"><label>Phone</label><input id="familyAppPhone" type="tel"><div id="familyAppChildren"></div><button class="light" onclick="addFamilyAppChild()">Add Student</button><button id="familyAppSubmit" onclick="submitExistingFamilyApplication()">Submit Family Application</button><button class="light" onclick="navigatePortal(null,'home')">Cancel</button></div>`);
+ addFamilyAppChild();
+ }catch(e){portalNotice(e.message);}
+}
+function addFamilyAppChild(){const d=document.createElement('div');d.className='item';d.innerHTML='<label>Student First Name</label><input class="sf"><label>Student Last Name</label><input class="sl"><label>Date of Birth</label><input class="sd" type="date"><button class="light" onclick="this.parentElement.remove()">Remove Student</button>';$('familyAppChildren').append(d);}
+async function submitExistingFamilyApplication(){
+ const btn=$('familyAppSubmit');if(!btn||btn.disabled||!currentUser)return;btn.disabled=true;
+ try{const uid=currentUser.uid,email=currentUser.email,parentFirstName=$('familyAppFirst').value.trim(),parentLastName=$('familyAppLast').value.trim(),phone=$('familyAppPhone').value.trim();
+ const children=[...$('familyAppChildren').children].map((d,i)=>{const dateOfBirth=d.querySelector('.sd').value;return {childId:'c_'+Date.now()+'_'+i,firstName:d.querySelector('.sf').value.trim(),lastName:d.querySelector('.sl').value.trim(),dateOfBirth,age:ageFromDob(dateOfBirth)};});
+ if(!parentFirstName||!parentLastName||!children.length||children.some(c=>!c.firstName||!c.lastName||!Number.isInteger(c.age)||c.age<0||c.age>25))throw Error('Complete all parent and student fields.');
+ const ref=db.collection('families').doc(uid);await db.runTransaction(async tx=>{if((await tx.get(ref)).exists)throw Error('Family profile already exists.');tx.set(ref,{parentFirstName,parentLastName,phone,email,children,status:'pending',createdAt:SERVER_TIME()});});
+ if(currentUser?.uid===uid){await loadUserRole();portalNotice('Family application submitted. Your teaching access remains available while approval is pending.','success');}
+ }catch(e){portalNotice(e.message);}finally{btn.disabled=false;}
+}
 </script></body></html>
