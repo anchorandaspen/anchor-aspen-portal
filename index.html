@@ -325,8 +325,7 @@ async function classesPage(content){
     const snap=await db.collection("classes").get();
     classDocs=snap.docs;
   }else if(isTeacher){
-    const snap=await db.collection("classes")
-      .where("teacherUid","==",currentUser.uid).get();
+    const snap=await assignedClasses();
     classDocs=snap.docs;
   }
 
@@ -370,12 +369,12 @@ async function classesPage(content){
           <input id="newClassCapacity" type="number" min="1">
         </div>
       </div>
-      <label>Assigned Teacher</label>
+      <label>Primary Teacher</label>
       <select id="newClassTeacher">
         <option value="">Unassigned</option>
         ${teacherOptions}
       </select>
-      <button onclick="addClass()">Create Class</button>
+      <label>Second Teacher (optional)</label><select id="newCoTeacher"><option value="">Unassigned</option>${teacherOptions}</select><button onclick="addClass()">Create Class</button>
       <hr>
     `;
   }
@@ -665,8 +664,7 @@ async function registrationsPage(content){
 
       if(hasRole("teacher")){
         queries.push(
-          db.collection("registrations")
-            .where("teacherUid","==",currentUser.uid).get()
+          assignedRegistrations()
         );
       }
 
@@ -791,7 +789,7 @@ async function cancelRegistration(id) {
 
           isAssignedTeacher =
             classSnap.exists &&
-            classSnap.data().teacherUid === currentUser.uid;
+            assignedTo(classSnap.data());
         }
 
         if (!isFamilyOwner && !isAssignedTeacher) {
@@ -1984,7 +1982,7 @@ async function teacherClassesPage(content) {
     let query = db.collection("classes");
 
     {
-      query = query.where("teacherUid", "==", currentUser.uid);
+      query = {get:assignedClasses};
     }
 
     const snap = await query.get();
@@ -2043,7 +2041,7 @@ async function attendancePage(content) {
     let query = db.collection("classes");
 
     if (!hasRole("admin")) {
-      query = query.where("teacherUid", "==", currentUser.uid);
+      query = {get:assignedClasses};
     }
 
     const snap = await query.get();
@@ -2097,7 +2095,7 @@ async function openAttendance(classId) {
 
     if (
       !hasRole("admin") &&
-      classData.teacherUid !== currentUser.uid
+      !assignedTo(classData)
     ) {
       throw new Error("You are not assigned to this class.");
     }
@@ -2112,7 +2110,7 @@ async function openAttendance(classId) {
         <h2>${escapeHTML(classData.name)} Attendance</h2>
 
         <label>Meeting Date</label>
-        <input type="date" id="attendanceDate">
+        <input type="date" id="attendanceDate" onchange="loadSharedAttendance(this.value)">
     `;
 
     registrationsSnap.forEach(doc => {
@@ -2146,6 +2144,7 @@ async function openAttendance(classId) {
     `;
 
     setContent(html);
+    sharedAttendanceClass=classId;
 
   } catch (e) {
     portalNotice(e.message || "Unable to open attendance.");
@@ -2177,7 +2176,7 @@ async function saveAttendance(classId) {
 
     if (
       !hasRole("admin") &&
-      classData.teacherUid !== currentUser.uid
+      !assignedTo(classData)
     ) {
       throw new Error("You are not assigned to this class.");
     }
@@ -2856,7 +2855,7 @@ async function classesPage(content) {
   let query = db.collection("classes");
 
   if (!admin && teacher && !family) {
-    query = query.where("teacherUid", "==", currentUser.uid);
+    query = {get:assignedClasses};
   }
 
   const snap = await query.get();
@@ -2903,7 +2902,7 @@ async function classesPage(content) {
           ${c.active === false ? "Activate" : "Deactivate"}
         </button>
       `;
-    } else if (teacher && c.teacherUid === currentUser.uid) {
+    } else if (teacher && assignedTo(c)) {
       html += `<button class="light" onclick="editClassQuestions('${doc.id}')">Manage Registration Questions</button>`;
     }
 
@@ -2955,13 +2954,13 @@ function classEditorForm(teacherOptions) {
     <label>Additional Information</label>
     <textarea id="newClassAdditional"></textarea>
 
-    <label>Assigned Teacher</label>
+    <label>Primary Teacher</label>
     <select id="newClassTeacher">
       <option value="">Unassigned</option>
       ${teacherOptions}
     </select>
 
-    <button onclick="addClass()">Create Class</button>
+    <label>Second Teacher (optional)</label><select id="newCoTeacher"><option value="">Unassigned</option>${teacherOptions}</select><button onclick="addClass()">Create Class</button>
     <hr>
   `;
 }
@@ -3007,6 +3006,7 @@ async function addClass() {
     waitlistCount: 0,
     active: true,
     teacherUid: document.getElementById("newClassTeacher").value || null,
+    coTeacherUid: $("newCoTeacher").value === $("newClassTeacher").value ? null : $("newCoTeacher").value || null,
     createdAt: SERVER_TIME()
   });
 
@@ -3066,6 +3066,7 @@ async function editClass(id) {
     options: teacherOptions
   });
 
+  editorFields.push({label:"Second Teacher (optional)",type:"select",value:c.coTeacherUid||"",options:teacherOptions});
   inlineEditor("Edit Class", editorFields, async values => {
     const patch = {};
 
@@ -3076,6 +3077,8 @@ async function editClass(id) {
     });
 
     patch.teacherUid = values[fields.length] || null;
+    patch.coTeacherUid = values[fields.length+1] || null;
+    if(patch.coTeacherUid && patch.coTeacherUid===patch.teacherUid) throw Error("Choose two different teachers.");
 
     if (
       !patch.name ||
@@ -3107,7 +3110,7 @@ async function editClassQuestions(id) {
 
   const c = snap.data();
 
-  if (!portalIsAdmin() && !(portalIsTeacher() && c.teacherUid === currentUser.uid)) {
+  if (!portalIsAdmin() && !(portalIsTeacher() && assignedTo(c))) {
     portalNotice("You can only edit questions for your assigned classes.");
     return;
   }
@@ -3192,7 +3195,7 @@ async function saveQuestionEditor(id) {
 
   const c = snap.data();
 
-  if (!portalIsAdmin() && !(portalIsTeacher() && c.teacherUid === currentUser.uid)) {
+  if (!portalIsAdmin() && !(portalIsTeacher() && assignedTo(c))) {
     portalNotice("You do not have permission to edit these questions.");
     return;
   }
@@ -3839,9 +3842,7 @@ async function registrationsPage(content) {
 
     if (teacher) {
       queries.push(
-        db.collection("registrations")
-          .where("teacherUid", "==", currentUser.uid)
-          .get()
+        assignedRegistrations()
       );
     }
 
@@ -3879,7 +3880,7 @@ async function registrationsPage(content) {
 
     const canSeePrivate =
       admin ||
-      (teacher && r.teacherUid === currentUser.uid);
+      teacher;
 
     html += `
       <div class="item">
@@ -4198,7 +4199,7 @@ async function cancelRegistration(id) {
 function statusLabel(status){return `<span class="reg-status ${status==='registered'?'reg-registered':status==='waitlisted'?'reg-waitlisted':''}">${escapeHTML(String(status||'Unknown').replace(/^./,c=>c.toUpperCase()))}</span>`;}
 function registrationInfo(f,p){return {...Object.fromEntries(['injuries','allergies','epipen','accommodations','mediaRelease','finaleInterest','lookingForward'].map(k=>[k,p[k]??''])),parentName:[f.parentFirstName,f.parentLastName].filter(Boolean).join(' '),parentEmail:f.email||'',parentPhone:f.phone||''};}
 async function teacherSchedulePage(content){if(!portalIsTeacher())throw Error('Teacher access required.');return schedulePage(content);}
-async function teacherStudentsPage(content){if(!portalIsTeacher())throw Error('Teacher access required.');const [classes,regs]=await Promise.all([db.collection('classes').where('teacherUid','==',currentUser.uid).get(),db.collection('registrations').where('teacherUid','==',currentUser.uid).get()]);let html='<div class="card"><h2>Students</h2>';for(const c of classes.docs){html+=`<h3>${escapeHTML(c.data().name)}</h3>`;const rows=regs.docs.filter(d=>d.data().classId===c.id&&d.data().status==='registered');if(!rows.length)html+='<p>No registered students.</p>';for(const d of rows){const r=d.data(),p=r.studentInfo||{};html+=`<details class="item"><summary>${escapeHTML(r.studentName)} · Age ${escapeHTML(r.studentAge??'')}</summary>${[['Parent','parentName'],['Email','parentEmail'],['Phone','parentPhone'],['Allergies','allergies'],['EpiPen','epipen'],['Injuries','injuries'],['Accommodations','accommodations'],['Media release','mediaRelease'],['Finale interest','finaleInterest'],['Looking forward to','lookingForward']].map(([label,k])=>`<p><strong>${label}:</strong> ${escapeHTML(p[k]===true?'Yes':p[k]===false?'No':p[k]||'Not provided')}</p>`).join('')}${Object.values(r.answers||{}).map(a=>`<p><strong>${escapeHTML(a.question)}:</strong> ${escapeHTML(a.answer)}</p>`).join('')}</details>`;}}content.innerHTML=html+'</div>';}
+async function teacherStudentsPage(content){if(!portalIsTeacher())throw Error('Teacher access required.');const [classes,regs]=await Promise.all([assignedClasses(),assignedRegistrations()]);let html='<div class="card"><h2>Students</h2>';for(const c of classes.docs){html+=`<h3>${escapeHTML(c.data().name)}</h3>`;const rows=regs.docs.filter(d=>d.data().classId===c.id&&d.data().status==='registered');if(!rows.length)html+='<p>No registered students.</p>';for(const d of rows){const r=d.data(),p=r.studentInfo||{};html+=`<details class="item"><summary>${escapeHTML(r.studentName)} · Age ${escapeHTML(r.studentAge??'')}</summary>${[['Parent','parentName'],['Email','parentEmail'],['Phone','parentPhone'],['Allergies','allergies'],['EpiPen','epipen'],['Injuries','injuries'],['Accommodations','accommodations'],['Media release','mediaRelease'],['Finale interest','finaleInterest'],['Looking forward to','lookingForward']].map(([label,k])=>`<p><strong>${label}:</strong> ${escapeHTML(p[k]===true?'Yes':p[k]===false?'No':p[k]||'Not provided')}</p>`).join('')}${Object.values(r.answers||{}).map(a=>`<p><strong>${escapeHTML(a.question)}:</strong> ${escapeHTML(a.answer)}</p>`).join('')}</details>`;}}content.innerHTML=html+'</div>';}
 async function syncRosterData(){if(!portalIsAdmin())return;try{const [classes,regs]=await Promise.all([db.collection('classes').get(),db.collection('registrations').get()]);const map=new Map(classes.docs.map(d=>[d.id,d.data()]));for(const d of regs.docs){const r=d.data(),c=map.get(r.classId);if(!c)continue;const [f,p]=await Promise.all([db.collection('families').doc(r.familyId).get(),db.collection('studentPrivate').doc(r.studentId).get()]);await d.ref.update({teacherUid:c.teacherUid||null,studentInfo:registrationInfo(f.data()||{},p.data()||{})});}for(const c of classes.docs){await c.ref.update({waitlistCount:regs.docs.filter(d=>d.data().classId===c.id&&d.data().status==='waitlisted').length});}await showPage('classes');portalNotice('Existing roster data refreshed.','success');}catch(e){portalNotice(e.message);}}
 
 async function checkTeacherInvitation(){
@@ -4222,7 +4223,7 @@ const originalTeachersPage=teachersPage;
 teachersPage=async function(content){await originalTeachersPage(content);if(!portalIsAdmin())return;const [inv,classes]=await Promise.all([db.collection('teacherInvitations').get(),db.collection('classes').get()]);const panel=document.createElement('div');panel.className='card';panel.innerHTML=`<h2>Invite Teacher</h2><label>First and last name</label><input id="inviteName"><label>Email</label><input id="inviteEmail" type="email"><label>Proposed classes</label>${classes.docs.map(c=>`<label><input type="checkbox" class="inviteClass" value="${escapeHTML(c.id)}"> ${escapeHTML(c.data().name)}</label>`).join('')}<button onclick="saveTeacherInvite()">Send invitation</button><h3>Invitations</h3>${inv.docs.map(d=>{const v=d.data();return `<div class="item">${escapeHTML(v.name)} · ${escapeHTML(d.id)} · ${escapeHTML(v.status)} · ${v.sentAt?'Email sent':'Email not yet sent'}<br>${v.status==='pending'?`<button onclick="changeTeacherInvite(this.dataset.email,'resend')" data-email="${escapeHTML(d.id)}">Resend</button><button onclick="changeTeacherInvite(this.dataset.email,'revoke')" data-email="${escapeHTML(d.id)}">Revoke</button>`:v.status==='accepted'?`<button onclick="applyInviteClasses(this.dataset.email)" data-email="${escapeHTML(d.id)}">Apply proposed class assignments</button>`:''}</div>`}).join('')}`;content.prepend(panel);};
 async function saveTeacherInvite(){try{const name=$('inviteName').value.trim(),email=$('inviteEmail').value.trim().toLowerCase();if(!name||!/^\S+@\S+\.\S+$/.test(email)||email.includes('/'))throw Error('Enter a valid name and email.');const ref=db.collection('teacherInvitations').doc(email);const old=await ref.get();if(old.exists&&old.data().status==='accepted')throw Error('Teacher already accepted. Edit their classes instead.');await ref.set({name,email,status:'pending',classIds:[...document.querySelectorAll('.inviteClass:checked')].map(x=>x.value),sentAt:null,createdAt:SERVER_TIME()});await showPage('teachers');portalNotice('Invitation queued.','success');}catch(e){portalNotice(e.message);}}
 async function changeTeacherInvite(email,action){try{await db.collection('teacherInvitations').doc(email).update(action==='resend'?{sentAt:null}:{status:'revoked'});await showPage('teachers');}catch(e){portalNotice(e.message);}}
-async function applyInviteClasses(email){try{const v=(await db.collection('teacherInvitations').doc(email).get()).data();if(v.status!=='accepted')throw Error('Invitation not accepted.');for(const id of v.classIds||[]){const ref=db.collection('classes').doc(id);const c=await ref.get();if(!c.exists)continue;if(c.data().teacherUid&&c.data().teacherUid!==v.acceptedUid&&!confirm('Replace assigned teacher for '+c.data().name+'?'))continue;const regs=await db.collection('registrations').where('classId','==',id).get();const batch=db.batch();batch.update(ref,{teacherUid:v.acceptedUid});regs.docs.forEach(d=>batch.update(d.ref,{teacherUid:v.acceptedUid}));await batch.commit();}portalNotice('Class assignments saved.','success');}catch(e){portalNotice(e.message);}}
+async function applyInviteClasses(email){try{const v=(await db.collection('teacherInvitations').doc(email).get()).data();if(v.status!=='accepted')throw Error('Invitation not accepted.');for(const id of v.classIds||[]){const ref=db.collection('classes').doc(id),snap=await ref.get();if(!snap.exists)continue;const c=snap.data();if(assignedTo(c,v.acceptedUid))continue;const ids=[...new Set([c.teacherUid,c.coTeacherUid].filter(Boolean))];if(ids.length>=2)throw Error(c.name+' already has two teachers. Edit the class to replace one.');ids.push(v.acceptedUid);const regs=await db.collection('registrations').where('classId','==',id).get();if(regs.size>499)throw Error('Too many registrations.');const batch=db.batch();batch.update(ref,{teacherUid:ids[0],coTeacherUid:ids[1]||null});regs.docs.forEach(d=>batch.update(d.ref,{teacherUid:ids[0]}));await batch.commit();}portalNotice('Class assignments saved.','success');}catch(e){portalNotice(e.message);}}
 
 
 // Contact exports and manual payment tracking.
@@ -4259,13 +4260,14 @@ registrationsPage=async function(content){await priorRegistrationsPage(content);
  for(const group of groups.values()){const ds=group.map(x=>x.d),details=document.createElement('details');details.className='item';const summary=document.createElement('summary');summary.textContent=(ds[0].data().className||'Class')+' · '+ds.filter(d=>d.data().status==='registered').length+' registered · '+ds.filter(d=>d.data().status==='waitlisted').length+' waitlisted';details.append(summary);const tools=document.createElement('div');tools.innerHTML=rosterTools(ds.map(rows));details.append(tools);for(const {d,item} of group){if(item){if(d.data().status==='registered')item.insertAdjacentHTML('beforeend',tuitionCheck(d));details.append(item);}}card.append(details);}
 };
 const priorTeacherStudents=teacherStudentsPage;
-teacherStudentsPage=async function(content){await priorTeacherStudents(content);const [cs,rs]=await Promise.all([db.collection('classes').where('teacherUid','==',currentUser.uid).get(),db.collection('registrations').where('teacherUid','==',currentUser.uid).get()]);const ids=new Set(cs.docs.map(d=>d.id));const docs=rs.docs.filter(d=>ids.has(d.data().classId)&&d.data().status==='registered');const row=d=>rosterRow(d.data(),d.data().studentInfo||{});const panel=document.createElement('div');panel.className='card';panel.innerHTML='<h2>My roster exports and tuition</h2>'+rosterTools(docs.map(row))+cs.docs.map(c=>{const ds=docs.filter(d=>d.data().classId===c.id);return `<details class="item"><summary>${escapeHTML(c.data().name)}</summary>${rosterTools(ds.map(row))}${ds.map(d=>`<p>${escapeHTML(d.data().studentName)} ${tuitionCheck(d)}</p>`).join('')}</details>`;}).join('');content.prepend(panel);};
+teacherStudentsPage=async function(content){await priorTeacherStudents(content);const [cs,rs]=await Promise.all([assignedClasses(),assignedRegistrations()]);const ids=new Set(cs.docs.map(d=>d.id));const docs=rs.docs.filter(d=>ids.has(d.data().classId)&&d.data().status==='registered');const row=d=>rosterRow(d.data(),d.data().studentInfo||{});const panel=document.createElement('div');panel.className='card';panel.innerHTML='<h2>My roster exports and tuition</h2>'+rosterTools(docs.map(row))+cs.docs.map(c=>{const ds=docs.filter(d=>d.data().classId===c.id);return `<details class="item"><summary>${escapeHTML(c.data().name)}</summary>${rosterTools(ds.map(row))}${ds.map(d=>`<p>${escapeHTML(d.data().studentName)} ${tuitionCheck(d)}</p>`).join('')}</details>`;}).join('');content.prepend(panel);};
 const priorShowPage=showPage;showPage=async function(page){rosterGroups={};return priorShowPage(page);};
 
 
 function classDetails(c){const line=(k,v)=>v===undefined||v===null||v===''?'':`<p><strong>${k}:</strong> ${escapeHTML(v)}</p>`;return line('Instructor',c.instructorName)+line('Cost',c.cost)+line('Age Range',c.minAge!=null&&c.maxAge!=null?`${c.minAge}–${c.maxAge}`:'')+line('Class Time',c.classTime)+(c.description?`<h4>Class Description</h4><p>${escapeHTML(c.description)}</p>`:'')+'<hr>'+line('Class Length',c.classLength)+line('Minimum Enrollment',c.minEnrollment)+line('Maximum Enrollment',c.capacity)+line('Prerequisites',c.prerequisites)+'<hr>'+line('Supplies',c.supplies)+line('Parent Helper',c.parentHelper)+line('Additional Info',c.additionalInfo);}
-async function editTeacherAssignments(uid){if(!portalIsAdmin())return;const [t,cs]=await Promise.all([db.collection('teachers').doc(uid).get(),db.collection('classes').get()]);const v=t.data();setContent(`<div class="card"><h2>Edit Teacher</h2><label>Name</label><input id="etName" value="${escapeHTML(v.name)}"><label>Contact email (does not change sign-in)</label><input id="etEmail" type="email" value="${escapeHTML(v.email)}"><label>Phone</label><input id="etPhone" value="${escapeHTML(v.phone||'')}"><h3>Assigned classes — ${currentSemester()}</h3>${cs.docs.map(d=>`<label><input type="checkbox" class="etClass" value="${escapeHTML(d.id)}" ${d.data().teacherUid===uid?'checked':''}> ${escapeHTML(d.data().name)}${d.data().teacherUid&&d.data().teacherUid!==uid?' (assigned to another teacher)':''}</label>`).join('')}<button data-id="${escapeHTML(uid)}" onclick="saveTeacherAssignments(this.dataset.id)">Save Teacher</button><button onclick="showPage('teachers')">Cancel</button></div>`);}
-async function saveTeacherAssignments(uid){try{if(!portalIsAdmin())return;const name=$('etName').value.trim(),email=$('etEmail').value.trim(),phone=$('etPhone').value.trim();if(!name||!email)throw Error('Name and email required.');const selected=new Set([...document.querySelectorAll('.etClass:checked')].map(e=>e.value));const cs=await db.collection('classes').get();const changes=cs.docs.filter(d=>selected.has(d.id)?d.data().teacherUid!==uid:d.data().teacherUid===uid);if(changes.some(d=>selected.has(d.id)&&d.data().teacherUid)&&!confirm('Replace the existing primary teacher for selected classes?'))return;const batch=db.batch();let count=1;batch.update(db.collection('teachers').doc(uid),{name,email,phone,updatedAt:SERVER_TIME()});for(const d of changes){const next=selected.has(d.id)?uid:null;const regs=await db.collection('registrations').where('classId','==',d.id).get();count+=1+regs.size;if(count>500)throw Error('Too many records for one update.');batch.update(d.ref,{teacherUid:next});regs.docs.forEach(x=>batch.update(x.ref,{teacherUid:next}));}await batch.commit();await showPage('teachers');portalNotice('Teacher saved.','success');}catch(e){portalNotice(e.message);}}
+async function editTeacherAssignments(uid){if(!portalIsAdmin())return;const [t,cs]=await Promise.all([db.collection('teachers').doc(uid).get(),db.collection('classes').get()]);const v=t.data();setContent(`<div class="card"><h2>Edit Teacher</h2><label>Name</label><input id="etName" value="${escapeHTML(v.name)}"><label>Contact email (does not change sign-in)</label><input id="etEmail" type="email" value="${escapeHTML(v.email)}"><label>Phone</label><input id="etPhone" value="${escapeHTML(v.phone||'')}"><h3>Assigned classes — ${currentSemester()}</h3>${cs.docs.map(d=>`<label><input type="checkbox" class="etClass" value="${escapeHTML(d.id)}" ${assignedTo(d.data(),uid)?'checked':''}> ${escapeHTML(d.data().name)}${d.data().teacherUid&&d.data().teacherUid!==uid?' (assigned to another teacher)':''}</label>`).join('')}<button data-id="${escapeHTML(uid)}" onclick="saveTeacherAssignments(this.dataset.id)">Save Teacher</button><button onclick="showPage('teachers')">Cancel</button></div>`);}
+async function saveTeacherAssignments(uid){try{if(!portalIsAdmin())return;const name=$('etName').value.trim(),email=$('etEmail').value.trim(),phone=$('etPhone').value.trim();if(!name||!email)throw Error('Name and email required.');const selected=new Set([...document.querySelectorAll('.etClass:checked')].map(e=>e.value));const cs=await db.collection('classes').get();const batch=db.batch();let count=1;batch.update(db.collection('teachers').doc(uid),{name,email,phone,updatedAt:SERVER_TIME()});for(const d of cs.docs){const c=d.data();if(selected.has(d.id)===assignedTo(c,uid))continue;let ids=[...new Set([c.teacherUid,c.coTeacherUid].filter(Boolean))];if(selected.has(d.id)){if(ids.length>=2)throw Error(c.name+' already has two teachers. Edit the class to replace one.');ids.push(uid);}else ids=ids.filter(x=>x!==uid);const regs=await db.collection('registrations').where('classId','==',d.id).get();count+=1+regs.size;if(count>500)throw Error('Too many records for one update.');batch.update(d.ref,{teacherUid:ids[0]||null,coTeacherUid:ids[1]||null});regs.docs.forEach(x=>batch.update(x.ref,{teacherUid:ids[0]||null}));}await batch.commit();await showPage('teachers');portalNotice('Teacher saved.','success');}catch(e){portalNotice(e.message);}}
+
 function money(n){return new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(n/100);}
 function charge(r,c){if(Number.isInteger(r.chargeCents)&&r.chargeCents>=0)return r.chargeCents;const s=String(c.cost||'').trim();if(/^free$/i.test(s))return 0;const m=s.match(/^\$?(\d+(?:\.\d{1,2})?)$/);return m?Math.round(Number(m[1])*100):null;}
 function paymentEditor(d){const r=d.data();return `<button class="light" data-id="${escapeHTML(d.id)}" onclick="editPayment(this.dataset.id)">Edit payment</button>`;}
@@ -4306,4 +4308,11 @@ familiesPage=async function(content){
  items.sort((a,b)=>Number(b.dataset.pending||0)-Number(a.dataset.pending||0)||(a.dataset.familySort||'').localeCompare(b.dataset.familySort||''));
  for(const item of items) item.parentElement.append(item);
 };
+
+let sharedAttendanceClass=null;
+async function loadSharedAttendance(date){if(!date||!sharedAttendanceClass)return;try{const id=sharedAttendanceClass;const fields=[...document.querySelectorAll('select[id^="attendance-"]')];const snap=await db.collection('attendance').where('classId','==',id).where('date','==',date).get();const statuses=new Map(snap.docs.map(d=>[d.data().registrationId,d.data().status]));if($('attendanceDate')?.value===date)fields.forEach(el=>el.value=statuses.get(el.id.slice(11))||'present');}catch(e){portalNotice(e.message);}}
+function assignedTo(c,uid=currentUser.uid){return c.teacherUid===uid||c.coTeacherUid===uid;}
+async function assignedClasses(){const col=db.collection('classes');const ss=await Promise.all(['teacherUid','coTeacherUid'].map(k=>col.where(k,'==',currentUser.uid).get()));return combinedSnapshot(ss);}
+function combinedSnapshot(ss){const docs=[...new Map(ss.flatMap(s=>s.docs).map(d=>[d.id,d])).values()];return {docs,size:docs.length,empty:!docs.length,forEach:f=>docs.forEach(f)};}
+async function assignedRegistrations(){const cs=await assignedClasses();return combinedSnapshot(await Promise.all(cs.docs.map(c=>db.collection('registrations').where('classId','==',c.id).get())));}
 </script></body></html>
