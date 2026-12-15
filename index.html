@@ -2486,7 +2486,7 @@ function showDashboard() {
   portalView=null;
   const nav=$("navigation");
   $("dashboardTitle").textContent="Dashboard";
-  const groups=[['family','My Family',[['profile','Family Profile & Students'],['classes','Class Registration'],['registrations','My Registrations & Payments'],['conduct','Forms & Policies'],['familywildflower','Wildflower Fund']]],['teacher','Teaching',[['myclasses','My Classes'],['attendance','Attendance'],['teacherstudents','Students & Class Payments'],['teacherschedule','Teacher Schedule'],['teachercontract','Teacher Contract']]],['admin','Administration',[['families','Families'],['teachers','Teachers'],['classes','Manage Classes'],['registrations','All Registrations'],['attendance','Attendance'],['announcements','Announcements'],['schedule','Schedule & Courses'],['settings','Registration Settings'],['policies','Forms & Policies'],['scholarships','Scholarships']]]];
+  const groups=[['family','My Family',[['profile','Family Profile & Students'],['classes','Class Registration'],['registrations','My Registrations & Payments'],['conduct','Forms & Policies'],['familywildflower','Wildflower Fund']]],['teacher','Teaching',[['myclasses','My Classes'],['attendance','Attendance'],['teacherstudents','Students & Class Payments'],['teacherschedule','Teacher Schedule'],['teachercontract','Teacher Contract']]],['admin','Administration',[['families','Families'],['teachers','Teachers'],['classes','Manage Classes'],['registrations','All Registrations'],['attendance','Attendance'],['announcements','Announcements'],['schedule','Schedule & Courses'],['settings','Registration Settings'],['policies','Forms & Policies'],['scholarships','Scholarships'],['financialreports','Financial Reports']]]];
   nav.innerHTML='';const home=document.createElement('button');home.textContent='Home';home.onclick=()=>navigatePortal(null,'home');nav.append(home);
   for(const [role,label,links] of groups){
     if(!hasRole(role) && !(role==='family' && (hasRole('teacher')||hasRole('admin'))))continue;
@@ -2523,6 +2523,7 @@ async function showPage(page) {
       conduct: conductPage,
       policies: policiesPage,
       scholarships: scholarshipsPage,
+      financialreports: financialReportsPage,
       familywildflower: familyWildflowerPage,
       teachercontract: teacherContractPage
     };
@@ -2540,7 +2541,7 @@ async function showPage(page) {
     ) throw new Error("Teacher access is required.");
 
     if (
-      ["families", "teachers", "settings", "policies", "scholarships"].includes(page) &&
+      ["families", "teachers", "settings", "policies", "scholarships", "financialreports"].includes(page) &&
       !portalIsAdmin()
     ) throw new Error("Administrator access is required.");
 
@@ -4434,4 +4435,27 @@ function appendPaymentLinks(content,docs){const panel=document.createElement('di
 const paymentLinksAdminPage=classesPage;
 classesPage=async function(content){await paymentLinksAdminPage(content);if(!portalIsAdmin())return;const cs=await db.collection('classes').get();if(currentPage==='classes')appendPaymentLinks(content,cs.docs);};
 
+async function financialReportsPage(content){
+ if(!portalIsAdmin())throw Error('Administrator access required.');
+ const sem=currentSemester();
+ const [rs,cs,fs,aw,bu]=await Promise.all(['registrations','classes','families','scholarshipAwards'].map(n=>db.collection(n).get()).concat(db.collection('scholarshipBudgets').doc(sem).get()));
+ if(!portalIsAdmin()||currentPage!=='financialreports')return;
+ const classes=new Map(cs.docs.map(d=>[d.id,d.data()])),families=new Map(fs.docs.map(d=>[d.id,d.data()]));
+ const rows=rs.docs.flatMap(d=>{const r=d.data(),c=classes.get(r.classId)||{},f=families.get(r.familyId)||{};if(r.status!=='registered'||(r.semester||c.semester)!==sem)return [];const cost=charge(r,c),aid=r.assistanceCents||0,net=cost===null?null:Math.max(0,cost-aid),paid=familyPaid(r,cost),fund=r.wildflowerCents||0,sent=r.fundPaidCents||0;return [{id:d.id,classId:r.classId,student:r.studentName||'',family:[f.parentFirstName,f.parentLastName].filter(Boolean).join(' '),className:c.name||r.className||'Unknown class',teacher:c.instructorName||'Unassigned',cost,aid,net,paid,balance:net===null?null:net-paid,fund,sent,due:fund-sent}];});
+ const awards=aw.docs.filter(d=>d.data().semester===sem).map(d=>d.data());
+ const sum=(a,k)=>a.reduce((s,r)=>s+(r[k]??0),0),fmt=n=>n===null?'Unconfirmed':money(n),unknown=rows.filter(r=>r.cost===null).length;
+ const metrics=[['Known tuition',sum(rows,'cost')],['Family payments recorded',sum(rows,'paid')],['Known family balance',sum(rows,'balance')],['Wildflower awards',sum(awards,'limitCents')],['Wildflower allocated',sum(rows,'fund')],['Wildflower payments recorded',sum(rows,'sent')],['Wildflower outstanding',sum(rows,'due')],['Unallocated awards',sum(awards,'limitCents')-sum(awards,'usedCents')],['Uncommitted fund budget',(bu.data()?.budgetCents??240000)-sum(awards,'limitCents')]];
+ const groups=new Map();for(const r of rows){if(!groups.has(r.classId))groups.set(r.classId,[]);groups.get(r.classId).push(r);}
+ const groupRows=[...groups.values()].sort((a,b)=>a[0].teacher.localeCompare(b[0].teacher)||a[0].className.localeCompare(b[0].className));
+ const headers=['Student','Parent','Class','Instructor','Tuition','Assistance','Family share','Family paid','Family balance','Fund allocated','Fund paid','Fund outstanding'];
+ const keys=['cost','aid','net','paid','balance','fund','sent','due'];
+ const table=(h,body)=>`<div style="overflow-x:auto"><table><thead><tr>${h.map(x=>`<th>${escapeHTML(x)}</th>`).join('')}</tr></thead><tbody>${body.map(r=>`<tr>${r.map(x=>`<td>${escapeHTML(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+ const detail=rows.map(r=>[r.student,r.family,r.className,r.teacher,...keys.map(k=>fmt(r[k]))]);
+ content.innerHTML=`<div class="card"><h2>Financial Reports — ${escapeHTML(sem)}</h2><p>Administrator only. Confidential student and payment information. Recorded payments are not bank reconciliations. Confirmed registrations only; registration fees excluded.</p>${metrics.map(([k,v])=>`<p><strong>${escapeHTML(k)}:</strong> ${money(v)}</p>`).join('')}<p>${unknown} unconfirmed tuition charge(s); balances for these are excluded from known balances. Registrations without a verifiable semester are excluded.</p>${sum(awards,'usedCents')!==sum(rows,'fund')?'<p class="notice error">Award usage differs from registration allocations. Review scholarship records before disbursement.</p>':''}<button id="frExport">Export tuition CSV</button> <button id="frFund">Export Wildflower CSV</button> <button id="frAwards">Export awards CSV</button></div><div class="card"><h2>Class and instructor totals</h2>${table(['Instructor','Class','Students','Known tuition','Family paid','Known family balance','Fund allocated','Fund paid','Fund outstanding','Unconfirmed'],groupRows.map(a=>[a[0].teacher,a[0].className,a.length,...['cost','paid','balance','fund','sent','due'].map(k=>money(sum(a,k))),a.filter(r=>r.cost===null).length]))}</div><div class="card"><h2>Registration detail</h2>${table(headers,detail)}</div>`;
+ const csv=(name,head,data)=>{if(!portalIsAdmin())return;const cell=v=>{let s=String(v??'');if(typeof v==='string'&&/^[\s]*[=+@\-\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';};const blob=new Blob(['\ufeff'+[head,...data].map(r=>r.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name+'-'+sem+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+ const dollars=n=>n===null?'':n/100;
+ $('frExport').onclick=()=>csv('tuition',headers,rows.map(r=>[r.student,r.family,r.className,r.teacher,...keys.map(k=>dollars(r[k]))]));
+ $('frFund').onclick=()=>csv('wildflower-disbursements',['Student','Class','Instructor','Allocated','Recorded paid','Outstanding'],rows.filter(r=>r.fund||r.sent).map(r=>[r.student,r.className,r.teacher,...['fund','sent','due'].map(k=>dollars(r[k]))]));
+ $('frAwards').onclick=()=>csv('wildflower-awards',['Student','Percent','Award','Allocated','Remaining'],awards.map(r=>[r.studentName,r.percent,r.limitCents/100,(r.usedCents||0)/100,(r.limitCents-(r.usedCents||0))/100]));
+}
 </script></body></html>
