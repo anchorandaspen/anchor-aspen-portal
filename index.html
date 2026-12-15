@@ -2486,7 +2486,7 @@ function showDashboard() {
   portalView=null;
   const nav=$("navigation");
   $("dashboardTitle").textContent="Dashboard";
-  const groups=[['family','My Family',[['profile','Family Profile & Students'],['classes','Class Registration'],['registrations','My Registrations & Payments'],['conduct','Forms & Policies']]],['teacher','Teaching',[['myclasses','My Classes'],['attendance','Attendance'],['teacherstudents','Students & Class Payments'],['teacherschedule','Teacher Schedule'],['teachercontract','Teacher Contract']]],['admin','Administration',[['families','Families'],['teachers','Teachers'],['classes','Manage Classes'],['registrations','All Registrations'],['attendance','Attendance'],['announcements','Announcements'],['schedule','Schedule & Courses'],['settings','Registration Settings'],['policies','Forms & Policies'],['scholarships','Scholarships']]]];
+  const groups=[['family','My Family',[['profile','Family Profile & Students'],['classes','Class Registration'],['registrations','My Registrations & Payments'],['conduct','Forms & Policies'],['familywildflower','Wildflower Fund']]],['teacher','Teaching',[['myclasses','My Classes'],['attendance','Attendance'],['teacherstudents','Students & Class Payments'],['teacherschedule','Teacher Schedule'],['teachercontract','Teacher Contract']]],['admin','Administration',[['families','Families'],['teachers','Teachers'],['classes','Manage Classes'],['registrations','All Registrations'],['attendance','Attendance'],['announcements','Announcements'],['schedule','Schedule & Courses'],['settings','Registration Settings'],['policies','Forms & Policies'],['scholarships','Scholarships']]]];
   nav.innerHTML='';const home=document.createElement('button');home.textContent='Home';home.onclick=()=>navigatePortal(null,'home');nav.append(home);
   for(const [role,label,links] of groups){
     if(!hasRole(role) && !(role==='family' && (hasRole('teacher')||hasRole('admin'))))continue;
@@ -2523,13 +2523,14 @@ async function showPage(page) {
       conduct: conductPage,
       policies: policiesPage,
       scholarships: scholarshipsPage,
+      familywildflower: familyWildflowerPage,
       teachercontract: teacherContractPage
     };
 
     if (!pages[page]) throw new Error("Page not found.");
 
     if (
-      ["profile", "students", "conduct"].includes(page) &&
+      ["profile", "students", "conduct", "familywildflower"].includes(page) &&
       !portalIsFamily()
     ) throw new Error("Family access is required.");
 
@@ -4341,7 +4342,8 @@ policiesPage=async function(content){
 async function scholarshipsPage(content){
  if(!portalIsAdmin())throw Error('Administrator access required.');
  const semester=currentSemester(), budgetRef=db.collection('scholarshipBudgets').doc(semester), awards=db.collection('scholarshipAwards');
- const [fs,as,bs]=await Promise.all([db.collection('families').get(),awards.where('semester','==',semester).get(),budgetRef.get()]);
+ const [fs,as,bs,signatures]=await Promise.all([db.collection('families').get(),awards.where('semester','==',semester).get(),budgetRef.get(),db.collection('scholarshipAgreements').where('semester','==',semester).get()]);
+ const signedFamilies=new Map(signatures.docs.map(d=>[d.data().familyId,d.data()]));
  const students=fs.docs.flatMap(d=>(d.data().children||[]).map((c,i)=>({familyId:d.id,childId:childId(c,i),name:childLabel(c),parent:[d.data().parentFirstName,d.data().parentLastName].filter(Boolean).join(' ')}))).sort((a,b)=>a.name.localeCompare(b.name));
  const rows=as.docs.map(d=>({id:d.id,...d.data()}));const total=rows.reduce((s,r)=>s+r.limitCents,0), budget=bs.data()?.budgetCents??240000;
  const money=c=>(c/100).toLocaleString('en-US',{style:'currency',currency:'USD'});
@@ -4352,8 +4354,21 @@ async function scholarshipsPage(content){
  $('wfStudent').onchange=()=>{const s=students[$('wfStudent').value];const r=s&&rows.find(r=>r.id===key(s));$('wfPercent').value=String(r?.percent??25);$('wfLimit').value=(r?.limitCents??15000)/100;};
  $('wfSaveBudget').onclick=e=>run(e.currentTarget,async()=>{const n=cents('wfBudget');if(n<total)throw Error('Budget cannot be below existing award commitments.');await budgetRef.set({semester,budgetCents:n,updatedAt:SERVER_TIME()});});
  $('wfSave').onclick=e=>run(e.currentTarget,async()=>{const s=students[$('wfStudent').value];if(!s)throw Error('Select a student.');const limitCents=cents('wfLimit'),percent=Number($('wfPercent').value),id=key(s);if(limitCents<=0)throw Error('Award must be greater than zero.');if(total-(rows.find(r=>r.id===id)?.limitCents||0)+limitCents>budget)throw Error('Award exceeds the available budget.');await awards.doc(id).set({semester,familyId:s.familyId,childId:s.childId,studentName:s.name,percent,limitCents,updatedAt:SERVER_TIME()});});
- for(const r of rows.sort((a,b)=>a.studentName.localeCompare(b.studentName))){const div=document.createElement('div');div.className='item';const label=document.createElement('p');label.textContent=`${r.studentName} — ${r.percent}% — ${money(r.limitCents)}`;div.append(label);const edit=document.createElement('button');edit.textContent='Edit';edit.onclick=()=>{const i=students.findIndex(s=>key(s)===r.id);if(i<0)return portalNotice('Student is no longer in the family roster.');$('wfStudent').value=String(i);$('wfStudent').onchange();$('wfStudent').scrollIntoView();};div.append(edit);const revoke=document.createElement('button');revoke.className='danger';revoke.textContent='Revoke';revoke.onclick=()=>{if(confirm('Revoke this scholarship award?'))run(revoke,()=>awards.doc(r.id).delete());};div.append(revoke);$('wfRows').append(div);}
+ for(const r of rows.sort((a,b)=>a.studentName.localeCompare(b.studentName))){const div=document.createElement('div');div.className='item';const label=document.createElement('p');label.textContent=`${r.studentName} — ${r.percent}% — ${money(r.limitCents)} — ${signedFamilies.get(r.familyId)?.version==='1'?'Agreement signed':'Agreement not signed'}`;div.append(label);const edit=document.createElement('button');edit.textContent='Edit';edit.onclick=()=>{const i=students.findIndex(s=>key(s)===r.id);if(i<0)return portalNotice('Student is no longer in the family roster.');$('wfStudent').value=String(i);$('wfStudent').onchange();$('wfStudent').scrollIntoView();};div.append(edit);const revoke=document.createElement('button');revoke.className='danger';revoke.textContent='Revoke';revoke.onclick=()=>{if(confirm('Revoke this scholarship award?'))run(revoke,()=>awards.doc(r.id).delete());};div.append(revoke);$('wfRows').append(div);}
  if(!rows.length)$('wfRows').textContent='No awards yet.';
+}
+
+
+const wildflowerAgreementText = 'I agree to attend at least 75% of scheduled meetings for scholarship-supported classes, sign up to help with cleanup, and participate in parent helper opportunities. I will communicate with Anchor + Aspen if circumstances affect our ability to fulfill these commitments.';
+async function familyWildflowerPage(content){
+ if(!portalIsFamily())throw Error('Family access required.');
+ const uid=currentUser.uid, semester=currentSemester();
+ const ref=db.collection('scholarshipAgreements').doc(uid+'_'+semester);
+ const [awards,agreement]=await Promise.all([db.collection('scholarshipAwards').where('familyId','==',uid).get(),ref.get()]);
+ const rows=awards.docs.map(d=>d.data()).filter(r=>r.semester===semester);
+ const signed=agreement.exists && agreement.data().version==='1';
+ content.innerHTML=`<div class="card"><h2>Wildflower Fund</h2><p>${escapeHTML(semester)}</p>${rows.length?rows.map(r=>`<div class="item"><h3>${escapeHTML(r.studentName)}</h3><p>Approved assistance: ${r.percent}%</p><p>Maximum award: ${money(r.limitCents)}</p></div>`).join(''):'<p>No scholarship awards are currently recorded for your family.</p>'}<p>Tuition deductions and used and remaining balances will be available when registration integration is enabled. Awards are not yet applied automatically.</p></div>${rows.length?`<div class="card"><h3>Scholarship participation agreement</h3><p>${escapeHTML(wildflowerAgreementText)}</p>${signed?`<p class="notice success">Signed by ${escapeHTML(agreement.data().name)} on ${escapeHTML(fmtDate(agreement.data().signedAt))}</p>`:`<label>Parent or guardian full name</label><input id="wfSignature" maxlength="200"><label><input type="checkbox" id="wfAccept"> I agree to the participation requirements and consent to signing electronically.</label><button id="wfSign">Sign agreement</button>`}</div>`:''}`;
+ if(rows.length&&!signed)$('wfSign').onclick=async()=>{const btn=$('wfSign'),name=$('wfSignature').value.trim();if(!name||!$('wfAccept').checked)return portalNotice('Enter your name and accept the agreement.');btn.disabled=true;try{await ref.set({familyId:uid,semester,name,accepted:true,version:'1',signedAt:SERVER_TIME()});await showPage('familywildflower');}catch(e){portalNotice(e.message);btn.disabled=false;}};
 }
 
 </script></body></html>
