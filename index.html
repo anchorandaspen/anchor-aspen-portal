@@ -2028,7 +2028,7 @@ async function teacherClassesPage(content) {
 // ============================================================
 
 async function attendancePage(content) {
-  if (!hasRole("admin") && !hasRole("teacher")) {
+  if (!portalIsAdmin() && !portalIsTeacher()) {
     content.innerHTML = `
       <div class="card">
         <h2>Access Denied</h2>
@@ -2040,7 +2040,7 @@ async function attendancePage(content) {
   try {
     let query = db.collection("classes");
 
-    if (!hasRole("admin")) {
+    if (!portalIsAdmin()) {
       query = {get:assignedClasses};
     }
 
@@ -2079,7 +2079,7 @@ async function attendancePage(content) {
 
 
 async function openAttendance(classId) {
-  if (!hasRole("admin") && !hasRole("teacher")) {
+  if (!portalIsAdmin() && !portalIsTeacher()) {
     portalNotice("You do not have permission to view attendance.");
     return;
   }
@@ -2094,7 +2094,7 @@ async function openAttendance(classId) {
     const classData = classSnap.data();
 
     if (
-      !hasRole("admin") &&
+      !portalIsAdmin() &&
       !assignedTo(classData)
     ) {
       throw new Error("You are not assigned to this class.");
@@ -2110,7 +2110,8 @@ async function openAttendance(classId) {
         <h2>${escapeHTML(classData.name)} Attendance</h2>
 
         <label>Meeting Date</label>
-        <input type="date" id="attendanceDate" onchange="loadSharedAttendance(this.value)">
+        <input type="date" id="attendanceDate" value="${localAttendanceDate()}" onchange="loadSharedAttendance(this.value)">
+        <p class="small">Check students who are present. Unchecked students are absent unless marked excused.</p>
     `;
 
     registrationsSnap.forEach(doc => {
@@ -2118,19 +2119,14 @@ async function openAttendance(classId) {
 
       html += `
         <div class="item">
-          <strong>${escapeHTML(registration.studentName || "Student")}</strong>
-
-          <select id="attendance-${doc.id}">
-            <option value="present">Present</option>
-            <option value="absent">Absent</option>
-            <option value="excused">Excused</option>
-          </select>
+          <label style="display:flex;align-items:center;gap:10px"><input type="checkbox" id="attendance-${doc.id}" onchange="if(this.checked) document.getElementById('excused-${doc.id}').checked=false"> ${escapeHTML(registration.studentName || "Student")}</label>
+          <label class="small" style="font-weight:normal;margin-left:24px"><input type="checkbox" id="excused-${doc.id}" onchange="if(this.checked) document.getElementById('attendance-${doc.id}').checked=false"> Excused absence</label>
         </div>
       `;
     });
 
     html += `
-        <button onclick="saveAttendance('${classId}')">
+        <button id="saveAttendanceButton" disabled onclick="saveAttendance('${classId}')">
           Save Attendance
         </button>
 
@@ -2145,6 +2141,7 @@ async function openAttendance(classId) {
 
     setContent(html);
     sharedAttendanceClass=classId;
+    await loadSharedAttendance($("attendanceDate").value);
 
   } catch (e) {
     portalNotice(e.message || "Unable to open attendance.");
@@ -2153,7 +2150,7 @@ async function openAttendance(classId) {
 
 
 async function saveAttendance(classId) {
-  if (!hasRole("admin") && !hasRole("teacher")) {
+  if (!portalIsAdmin() && !portalIsTeacher()) {
     portalNotice("You do not have permission to save attendance.");
     return;
   }
@@ -2175,7 +2172,7 @@ async function saveAttendance(classId) {
     const classData = classSnap.data();
 
     if (
-      !hasRole("admin") &&
+      !portalIsAdmin() &&
       !assignedTo(classData)
     ) {
       throw new Error("You are not assigned to this class.");
@@ -2187,12 +2184,13 @@ async function saveAttendance(classId) {
       .get();
 
     const batch = db.batch();
+    if(registrationsSnap.docs.some(doc=>!$("attendance-"+doc.id))) throw Error("The roster changed. Reopen attendance before saving.");
 
     registrationsSnap.forEach(doc => {
       const registration = doc.data();
 
       const status =
-        document.getElementById("attendance-" + doc.id)?.value || "present";
+        document.getElementById("attendance-" + doc.id)?.checked ? "present" : document.getElementById("excused-" + doc.id)?.checked ? "excused" : "absent";
 
       const attendanceRef = db.collection("attendance")
         .doc(`${classId}_${date}_${doc.id}`);
@@ -4310,7 +4308,9 @@ familiesPage=async function(content){
 };
 
 let sharedAttendanceClass=null;
-async function loadSharedAttendance(date){if(!date||!sharedAttendanceClass)return;try{const id=sharedAttendanceClass;const fields=[...document.querySelectorAll('select[id^="attendance-"]')];const snap=await db.collection('attendance').where('classId','==',id).where('date','==',date).get();const statuses=new Map(snap.docs.map(d=>[d.data().registrationId,d.data().status]));if($('attendanceDate')?.value===date)fields.forEach(el=>el.value=statuses.get(el.id.slice(11))||'present');}catch(e){portalNotice(e.message);}}
+function localAttendanceDate(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
+let attendanceLoadVersion=0;
+async function loadSharedAttendance(date){const version=++attendanceLoadVersion;const btn=$('saveAttendanceButton');if(btn)btn.disabled=true;if(!date||!sharedAttendanceClass)return;try{const id=sharedAttendanceClass;const fields=[...document.querySelectorAll('input[type="checkbox"][id^="attendance-"]')];const snap=await db.collection('attendance').where('classId','==',id).where('date','==',date).get();const statuses=new Map(snap.docs.map(d=>[d.data().registrationId,d.data().status]));if(version!==attendanceLoadVersion||sharedAttendanceClass!==id||$('attendanceDate')?.value!==date||!btn?.isConnected)return;fields.forEach(el=>{const key=el.id.slice(11),status=statuses.get(key);el.checked=status==='present';$('excused-'+key).checked=status==='excused';});btn.disabled=false;}catch(e){if(version===attendanceLoadVersion)portalNotice(e.message);}}
 function assignedTo(c,uid=currentUser.uid){return c.teacherUid===uid||c.coTeacherUid===uid;}
 async function assignedClasses(){const col=db.collection('classes');const ss=await Promise.all(['teacherUid','coTeacherUid'].map(k=>col.where(k,'==',currentUser.uid).get()));return combinedSnapshot(ss);}
 function combinedSnapshot(ss){const docs=[...new Map(ss.flatMap(s=>s.docs).map(d=>[d.id,d])).values()];return {docs,size:docs.length,empty:!docs.length,forEach:f=>docs.forEach(f)};}
