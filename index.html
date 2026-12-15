@@ -4371,4 +4371,36 @@ async function familyWildflowerPage(content){
  if(rows.length&&!signed)$('wfSign').onclick=async()=>{const btn=$('wfSign'),name=$('wfSignature').value.trim();if(!name||!$('wfAccept').checked)return portalNotice('Enter your name and accept the agreement.');btn.disabled=true;try{await ref.set({familyId:uid,semester,name,accepted:true,version:'1',signedAt:SERVER_TIME()});await showPage('familywildflower');}catch(e){portalNotice(e.message);btn.disabled=false;}};
 }
 
+// Batch 3C-1: read-only estimates; no financial writes.
+async function wfEstimateData(){
+ const uid=currentUser.uid, sem=currentSemester();
+ const [a,r,c,g]=await Promise.all([db.collection('scholarshipAwards').where('familyId','==',uid).get(),db.collection('registrations').where('familyId','==',uid).get(),db.collection('classes').get(),db.collection('scholarshipAgreements').doc(uid+'_'+sem).get()]);
+ const awards=a.docs.map(d=>d.data()).filter(x=>x.semester===sem), classes=new Map(c.docs.map(d=>[d.id,d.data()]));
+ const regs=r.docs.map(d=>({id:d.id,...d.data()})).filter(x=>x.semester===sem&&x.status==='registered');
+ regs.sort((a,b)=>(a.createdAt?.toMillis?.()||0)-(b.createdAt?.toMillis?.()||0)||a.id.localeCompare(b.id));
+ return {awards,classes,regs,signed:g.data()?.accepted===true&&g.data()?.version==='1'};
+}
+function wfProjection(data,award){
+ let remaining=award.limitCents, unknown=false;const rows=[];
+ for(const r of data.regs.filter(r=>r.student?.childId===award.childId||r.studentId===award.familyId+'_'+award.childId)){
+ const c=data.classes.get(r.classId)||{},cost=charge(r,c);
+ // Existing manual assistance is not stacked with estimated Wildflower assistance.
+ const manual=Math.max(0,r.assistanceCents||0);
+ if(cost===null){unknown=true;rows.push({r,cost,aid:null,net:null});continue;}
+ const aid=manual?0:Math.min(remaining,Math.round(cost*award.percent/100));remaining-=aid;
+ rows.push({r,cost,aid,net:Math.max(0,cost-manual-aid),manual});
+ }
+ return {remaining,unknown,rows};
+}
+function wfEstimateCard(data){
+ if(!data.awards.length)return '';
+ return `<div class="card"><h2>Wildflower Fund — estimated tuition</h2><p class="notice">Planning estimates only. No scholarship funds have been allocated by this feature. Actual payment balances are unchanged. ${data.signed?'':'Sign your Wildflower Fund agreement before assistance can be applied.'}</p>${data.awards.map(a=>{const p=wfProjection(data,a);return `<div class="item"><h3>${escapeHTML(a.studentName)}</h3><p>${a.percent}% assistance · Award limit ${money(a.limitCents)}</p>${p.rows.map(x=>`<p>${escapeHTML(x.r.className)}: ${x.cost===null?'Tuition needs confirmation':money(x.cost)+' tuition · '+money(x.aid)+' estimated scholarship · '+money(x.net)+' estimated family tuition'+(x.manual?' (existing discount; no additional scholarship estimated)':'')}</p>`).join('')||'<p>No confirmed registrations yet.</p>'}<p>Projected award use: ${money(a.limitCents-p.remaining)} · Projected remaining: ${money(p.remaining)}${p.unknown?' (before unconfirmed charges)':''}</p></div>`;}).join('')}<p>Waitlisted classes and registration fees are excluded. Estimates use confirmed registrations in registration order; only clearly priced classes or confirmed charges are calculated.</p></div>`;
+}
+const wfPreviousFamilyPage=familyWildflowerPage;
+familyWildflowerPage=async function(content){await wfPreviousFamilyPage(content);try{const data=await wfEstimateData();if(currentPage==='familywildflower')content.insertAdjacentHTML('beforeend',wfEstimateCard(data));}catch(e){if(currentPage==='familywildflower')content.insertAdjacentHTML('beforeend','<p class="notice">Scholarship estimates unavailable.</p>');}};
+const wfPreviousRegistrationsPage=registrationsPage;
+registrationsPage=async function(content){await wfPreviousRegistrationsPage(content);if(!portalIsFamily()||portalIsAdmin())return;try{const data=await wfEstimateData();if(currentPage==='registrations')content.insertAdjacentHTML('beforeend',wfEstimateCard(data));}catch(e){if(currentPage==='registrations')content.insertAdjacentHTML('beforeend','<p class="notice">Scholarship estimates unavailable.</p>');}};
+const wfPreviousRegister=registerForClass;
+registerForClass=async function(classId){await wfPreviousRegister(classId);const select=$('registerStudent');if(!select||!portalIsFamily())return;const panel=document.createElement('div');panel.className='notice';select.after(panel);try{const data=await wfEstimateData();const family=(await db.collection('families').doc(currentUser.uid).get()).data();const c=data.classes.get(classId)||{};const update=()=>{const i=Number(select.value),kid=family.children?.[i],a=kid&&data.awards.find(a=>a.childId===childId(kid,i));if(!a){panel.hidden=true;return;}panel.hidden=false;const p=wfProjection(data,a),cost=charge({},c);if(data.regs.some(r=>r.classId===classId&&(r.student?.childId===a.childId||r.studentId===a.familyId+'_'+a.childId))){panel.textContent='Already registered for this class.';return;}if(cost===null){panel.textContent='Scholarship estimate unavailable until tuition is confirmed.';return;}const aid=Math.min(p.remaining,Math.round(cost*a.percent/100));panel.textContent=`Planning estimate: ${money(cost)} tuition − ${money(aid)} scholarship = ${money(cost-aid)} family tuition. Projected award remaining after this class: ${money(p.remaining-aid)}. No funds are allocated yet. ${p.unknown?'Other unconfirmed charges may reduce available assistance. ':''}${!data.signed?'Scholarship agreement must be signed. ':''}${Number(c.enrolledCount||0)>=Number(c.capacity||0)?'Class appears full; no assistance applies while waitlisted.':''}`;};select.addEventListener('change',update);update();}catch(e){panel.textContent='Scholarship estimate unavailable; registration is unchanged.';}};
+
 </script></body></html>
