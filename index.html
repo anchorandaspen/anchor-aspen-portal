@@ -2486,7 +2486,7 @@ function showDashboard() {
   portalView=null;
   const nav=$("navigation");
   $("dashboardTitle").textContent="Dashboard";
-  const groups=[['family','My Family',[['profile','Family Profile & Students'],['classes','Class Registration'],['registrations','My Registrations & Payments'],['conduct','Code of Conduct']]],['teacher','Teaching',[['myclasses','My Classes'],['attendance','Attendance'],['teacherstudents','Students & Class Payments'],['teacherschedule','Teacher Schedule'],['teachercontract','Teacher Contract']]],['admin','Administration',[['families','Families'],['teachers','Teachers'],['classes','Manage Classes'],['registrations','All Registrations'],['attendance','Attendance'],['announcements','Announcements'],['schedule','Schedule & Courses'],['settings','Registration Settings'],['policies','Policies & Agreements']]]];
+  const groups=[['family','My Family',[['profile','Family Profile & Students'],['classes','Class Registration'],['registrations','My Registrations & Payments'],['conduct','Forms & Policies']]],['teacher','Teaching',[['myclasses','My Classes'],['attendance','Attendance'],['teacherstudents','Students & Class Payments'],['teacherschedule','Teacher Schedule'],['teachercontract','Teacher Contract']]],['admin','Administration',[['families','Families'],['teachers','Teachers'],['classes','Manage Classes'],['registrations','All Registrations'],['attendance','Attendance'],['announcements','Announcements'],['schedule','Schedule & Courses'],['settings','Registration Settings'],['policies','Forms & Policies']]]];
   nav.innerHTML='';const home=document.createElement('button');home.textContent='Home';home.onclick=()=>navigatePortal(null,'home');nav.append(home);
   for(const [role,label,links] of groups){
     if(!hasRole(role) && !(role==='family' && (hasRole('teacher')||hasRole('admin'))))continue;
@@ -3288,6 +3288,7 @@ async function registerForClass(classId) {
       return;
     }
 
+    if(policySnap.data()?.waiverText?.trim()) { const w=(await db.collection('waivers').doc(currentUser.uid+'_'+sem).get()).data(); if(!w?.accepted||w.version!==(policySnap.data().waiverVersion||'1')) {portalNotice('Please sign the family liability waiver before registering.');showPage('conduct');return;} }
     const kids = family.children || [];
 
     if (!kids.length) throw Error("Add students to your family profile first.");
@@ -4315,4 +4316,25 @@ function assignedTo(c,uid=currentUser.uid){return c.teacherUid===uid||c.coTeache
 async function assignedClasses(){const col=db.collection('classes');const ss=await Promise.all(['teacherUid','coTeacherUid'].map(k=>col.where(k,'==',currentUser.uid).get()));return combinedSnapshot(ss);}
 function combinedSnapshot(ss){const docs=[...new Map(ss.flatMap(s=>s.docs).map(d=>[d.id,d])).values()];return {docs,size:docs.length,empty:!docs.length,forEach:f=>docs.forEach(f)};}
 async function assignedRegistrations(){const cs=await assignedClasses();return combinedSnapshot(await Promise.all(cs.docs.map(c=>db.collection('registrations').where('classId','==',c.id).get())));}
+
+const originalConductPage=conductPage;
+conductPage=async function(content){
+ await originalConductPage(content); if(!portalIsFamily())return;
+ const [ps,ws]=await Promise.all([db.collection('settings').doc('policies').get(),db.collection('waivers').doc(currentUser.uid+'_'+currentSemester()).get()]);
+ const p=ps.data()||{}, w=ws.data()||{}, version=p.waiverVersion||'1';
+ const signed=w.accepted===true&&w.version===version;
+ content.insertAdjacentHTML('beforeend',`<div class="card"><h2>Family Liability Waiver</h2>${!p.waiverText?.trim()?'<p>Waiver has not been published yet.</p>':`<div class="notice" style="white-space:pre-wrap">${escapeHTML(p.waiverText)}</div>${signed?`<div class="notice success">Signed by ${escapeHTML(w.name)} on ${escapeHTML(fmtDate(w.signedAt))}.</div>`:`<label>Parent / guardian full name</label><input id="waiverName"><label><input type="checkbox" id="waiverAgree"> I have read and agree to this liability waiver.</label><button id="waiverSign" >Sign waiver</button>`}`}</div>`);
+ if($('waiverSign'))$('waiverSign').onclick=async()=>{const name=$('waiverName').value.trim();if(!name||!$('waiverAgree').checked)return portalNotice('Enter your name and check the agreement box.');try{await db.collection('waivers').doc(currentUser.uid+'_'+currentSemester()).set({familyId:currentUser.uid,semester:currentSemester(),name,accepted:true,version,signedAt:SERVER_TIME()});await showPage('conduct');}catch(e){portalNotice(e.message);}};
+};
+const originalPoliciesPage=policiesPage;
+policiesPage=async function(content){
+ await originalPoliciesPage(content);if(!portalIsAdmin())return;
+ const [ps,fs,cs,ws,ts,as]=await Promise.all([db.collection('settings').doc('policies').get(),db.collection('families').get(),db.collection('agreements').get(),db.collection('waivers').get(),db.collection('teachers').get(),db.collection('teacherAgreements').get()]);const p=ps.data()||{};
+ content.insertAdjacentHTML('beforeend',`<div class="card"><h2>Family Liability Waiver</h2><p>Paste your approved waiver text here. Publishing nonempty text makes signing required for new registrations.</p><label>Waiver text</label><textarea id="waiverText">${escapeHTML(p.waiverText||'')}</textarea><label>Version</label><input id="waiverVersion" value="${escapeHTML(p.waiverVersion||'1')}"><button id="saveWaiver">Save waiver</button></div>`);
+ $('saveWaiver').onclick=async()=>{try{const text=$('waiverText').value.trim(),version=$('waiverVersion').value.trim();if(!version)throw Error('Enter a version.');if(p.waiverText&&text!==p.waiverText&&version===(p.waiverVersion||'1'))throw Error('Change the version when changing published text.');await ps.ref.set({waiverText:text,waiverVersion:version},{merge:true});await showPage('policies');}catch(e){portalNotice(e.message);}};
+ const status=(a,v,k)=>a?.accepted===true&&a[k]===v?'Signed '+fmtDate(a.signedAt):'Not signed / outdated';
+ const map=s=>new Map(s.docs.map(d=>[d.id,d.data()]));const c=map(cs),w=map(ws),a=map(as);
+ content.insertAdjacentHTML('beforeend',`<div class="card"><h2>Family signature status</h2>${fs.docs.map(d=>{const f=d.data(),id=d.id+'_'+currentSemester();return `<details class="item"><summary>${escapeHTML([f.parentFirstName,f.parentLastName].join(' '))}</summary><p>Code of Conduct: ${escapeHTML(status(c.get(id),p.codeVersion||'1','policyVersion'))}</p><p>Waiver: ${escapeHTML(p.waiverText?status(w.get(id),p.waiverVersion||'1','version'):'Not published')}</p></details>`;}).join('')}<h2>Teacher signature status</h2>${ts.docs.map(d=>`<p>${escapeHTML(d.data().name||d.id)}: ${escapeHTML(status(a.get(d.id),p.teacherVersion||'1','version'))}</p>`).join('')}</div>`);
+};
+
 </script></body></html>
