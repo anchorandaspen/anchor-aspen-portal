@@ -2486,7 +2486,7 @@ function showDashboard() {
   portalView=null;
   const nav=$("navigation");
   $("dashboardTitle").textContent="Dashboard";
-  const groups=[['family','My Family',[['profile','Family Profile & Students'],['classes','Class Registration'],['registrations','My Registrations & Payments'],['conduct','Forms & Policies']]],['teacher','Teaching',[['myclasses','My Classes'],['attendance','Attendance'],['teacherstudents','Students & Class Payments'],['teacherschedule','Teacher Schedule'],['teachercontract','Teacher Contract']]],['admin','Administration',[['families','Families'],['teachers','Teachers'],['classes','Manage Classes'],['registrations','All Registrations'],['attendance','Attendance'],['announcements','Announcements'],['schedule','Schedule & Courses'],['settings','Registration Settings'],['policies','Forms & Policies']]]];
+  const groups=[['family','My Family',[['profile','Family Profile & Students'],['classes','Class Registration'],['registrations','My Registrations & Payments'],['conduct','Forms & Policies']]],['teacher','Teaching',[['myclasses','My Classes'],['attendance','Attendance'],['teacherstudents','Students & Class Payments'],['teacherschedule','Teacher Schedule'],['teachercontract','Teacher Contract']]],['admin','Administration',[['families','Families'],['teachers','Teachers'],['classes','Manage Classes'],['registrations','All Registrations'],['attendance','Attendance'],['announcements','Announcements'],['schedule','Schedule & Courses'],['settings','Registration Settings'],['policies','Forms & Policies'],['scholarships','Scholarships']]]];
   nav.innerHTML='';const home=document.createElement('button');home.textContent='Home';home.onclick=()=>navigatePortal(null,'home');nav.append(home);
   for(const [role,label,links] of groups){
     if(!hasRole(role) && !(role==='family' && (hasRole('teacher')||hasRole('admin'))))continue;
@@ -2522,6 +2522,7 @@ async function showPage(page) {
       schedule: schedulePage,
       conduct: conductPage,
       policies: policiesPage,
+      scholarships: scholarshipsPage,
       teachercontract: teacherContractPage
     };
 
@@ -2538,7 +2539,7 @@ async function showPage(page) {
     ) throw new Error("Teacher access is required.");
 
     if (
-      ["families", "teachers", "settings", "policies"].includes(page) &&
+      ["families", "teachers", "settings", "policies", "scholarships"].includes(page) &&
       !portalIsAdmin()
     ) throw new Error("Administrator access is required.");
 
@@ -4336,5 +4337,23 @@ policiesPage=async function(content){
  const map=s=>new Map(s.docs.map(d=>[d.id,d.data()]));const c=map(cs),w=map(ws),a=map(as);
  content.insertAdjacentHTML('beforeend',`<div class="card"><h2>Family signature status</h2>${fs.docs.map(d=>{const f=d.data(),id=d.id+'_'+currentSemester();return `<details class="item"><summary>${escapeHTML([f.parentFirstName,f.parentLastName].join(' '))}</summary><p>Code of Conduct: ${escapeHTML(status(c.get(id),p.codeVersion||'1','policyVersion'))}</p><p>Waiver: ${escapeHTML(p.waiverText?status(w.get(id),p.waiverVersion||'1','version'):'Not published')}</p></details>`;}).join('')}<h2>Teacher signature status</h2>${ts.docs.map(d=>`<p>${escapeHTML(d.data().name||d.id)}: ${escapeHTML(status(a.get(d.id),p.teacherVersion||'1','version'))}</p>`).join('')}</div>`);
 };
+
+async function scholarshipsPage(content){
+ if(!portalIsAdmin())throw Error('Administrator access required.');
+ const semester=currentSemester(), budgetRef=db.collection('scholarshipBudgets').doc(semester), awards=db.collection('scholarshipAwards');
+ const [fs,as,bs]=await Promise.all([db.collection('families').get(),awards.where('semester','==',semester).get(),budgetRef.get()]);
+ const students=fs.docs.flatMap(d=>(d.data().children||[]).map((c,i)=>({familyId:d.id,childId:childId(c,i),name:childLabel(c),parent:[d.data().parentFirstName,d.data().parentLastName].filter(Boolean).join(' ')}))).sort((a,b)=>a.name.localeCompare(b.name));
+ const rows=as.docs.map(d=>({id:d.id,...d.data()}));const total=rows.reduce((s,r)=>s+r.limitCents,0), budget=bs.data()?.budgetCents??240000;
+ const money=c=>(c/100).toLocaleString('en-US',{style:'currency',currency:'USD'});
+ content.innerHTML=`<div class="card"><h2>Wildflower Fund — Scholarships</h2><p>Administrator only · ${escapeHTML(semester)}</p><div class="grid"><div class="stat">Budget<strong>${money(budget)}</strong></div><div class="stat">Awarded limits<strong>${money(total)}</strong></div><div class="stat">Uncommitted budget<strong>${money(budget-total)}</strong></div></div><p>These are award commitments, not actual tuition payments. Awards are not yet applied to registrations.</p><label>Semester budget ($)</label><input id="wfBudget" type="number" min="0" step="0.01" value="${budget/100}"><button id="wfSaveBudget">Save budget</button></div><div class="card"><h3>Assign or edit award</h3><label>Student</label><select id="wfStudent"><option value="">Select student</option>${students.map((s,i)=>`<option value="${i}">${escapeHTML(s.name+' — '+s.parent)}</option>`).join('')}</select><label>Assistance percentage</label><select id="wfPercent"><option>25</option><option>50</option><option>75</option></select><label>Maximum award ($)</label><input id="wfLimit" type="number" min="0.01" step="0.01" value="150"><button id="wfSave">Save award</button></div><div class="card"><h3>Current awards (${rows.length})</h3><div id="wfRows"></div></div>`;
+ const key=s=>semester+'__'+s.familyId+'__'+s.childId;
+ const cents=id=>{const n=Number($(id).value);if(!$(id).value||!Number.isFinite(n)||n<0||n>1000000||Math.abs(n*100-Math.round(n*100))>0.00001)throw Error('Enter a valid dollar amount.');return Math.round(n*100);};
+ const run=async(btn,fn)=>{btn.disabled=true;try{await fn();await showPage('scholarships');portalNotice('Scholarship records updated.','success');}catch(e){portalNotice(e.message);btn.disabled=false;}};
+ $('wfStudent').onchange=()=>{const s=students[$('wfStudent').value];const r=s&&rows.find(r=>r.id===key(s));$('wfPercent').value=String(r?.percent??25);$('wfLimit').value=(r?.limitCents??15000)/100;};
+ $('wfSaveBudget').onclick=e=>run(e.currentTarget,async()=>{const n=cents('wfBudget');if(n<total)throw Error('Budget cannot be below existing award commitments.');await budgetRef.set({semester,budgetCents:n,updatedAt:SERVER_TIME()});});
+ $('wfSave').onclick=e=>run(e.currentTarget,async()=>{const s=students[$('wfStudent').value];if(!s)throw Error('Select a student.');const limitCents=cents('wfLimit'),percent=Number($('wfPercent').value),id=key(s);if(limitCents<=0)throw Error('Award must be greater than zero.');if(total-(rows.find(r=>r.id===id)?.limitCents||0)+limitCents>budget)throw Error('Award exceeds the available budget.');await awards.doc(id).set({semester,familyId:s.familyId,childId:s.childId,studentName:s.name,percent,limitCents,updatedAt:SERVER_TIME()});});
+ for(const r of rows.sort((a,b)=>a.studentName.localeCompare(b.studentName))){const div=document.createElement('div');div.className='item';const label=document.createElement('p');label.textContent=`${r.studentName} — ${r.percent}% — ${money(r.limitCents)}`;div.append(label);const edit=document.createElement('button');edit.textContent='Edit';edit.onclick=()=>{const i=students.findIndex(s=>key(s)===r.id);if(i<0)return portalNotice('Student is no longer in the family roster.');$('wfStudent').value=String(i);$('wfStudent').onchange();$('wfStudent').scrollIntoView();};div.append(edit);const revoke=document.createElement('button');revoke.className='danger';revoke.textContent='Revoke';revoke.onclick=()=>{if(confirm('Revoke this scholarship award?'))run(revoke,()=>awards.doc(r.id).delete());};div.append(revoke);$('wfRows').append(div);}
+ if(!rows.length)$('wfRows').textContent='No awards yet.';
+}
 
 </script></body></html>
