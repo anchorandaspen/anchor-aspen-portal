@@ -3342,7 +3342,7 @@ async function registerForClass(classId) {
           `).join("")}
         </select>
 
-        <div id="wfRegistrationPreview" class="item" aria-live="polite">Loading tuition estimate…</div>
+        <div id="wfRegistrationPreview" class="item" aria-live="polite" style="display:none"></div>
         ${questionHtml}
 
         <div id="registerMessage"></div>
@@ -3359,12 +3359,12 @@ async function registerForClass(classId) {
     function renderPreview(){
       if(!preview.isConnected) return;
       const selected = eligible.find(x=>x.i===Number(picker.value));
+      const award=selected && estimateData?.awards.find(a=>a.childId===childId(selected.child,selected.i));
+      preview.style.display=award?'':'none';
+      if(!award){preview.textContent='';return;}
       const cost = cl.wfAutoEnabled===true?cl.wfTuitionCents:charge({},cl);
       if(cost===null){preview.textContent='Tuition amount requires confirmation; scholarship estimate unavailable.';return;}
       const base = 'Class tuition: '+money(cost)+'. ';
-      if(!estimateData){preview.textContent=base+'Scholarship estimate unavailable. Registration is still available.';return;}
-      const award=selected && estimateData.awards.find(a=>a.childId===childId(selected.child,selected.i));
-      if(!award){preview.textContent=base+'No approved Wildflower award for this student.';return;}
       if(!estimateData.signed){preview.textContent=base+'Sign the current Wildflower agreement before assistance can be allocated.';return;}
       if(Number(cl.enrolledCount||0)>=Number(cl.capacity||0)){preview.textContent=base+'Class currently full. No assistance is allocated to waitlisted registrations.';return;}
       if(![25,50,75].includes(award.percent)||!Number.isInteger(award.limitCents)||!Number.isInteger(award.usedCents??0)){preview.textContent=base+'Award requires administrator review.';return;}
