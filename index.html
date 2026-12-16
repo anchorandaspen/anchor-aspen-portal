@@ -3335,6 +3335,7 @@ async function registerForClass(classId) {
           `).join("")}
         </select>
 
+        <div id="wfRegistrationPreview" class="item" aria-live="polite">Loading tuition estimate…</div>
         ${questionHtml}
 
         <div id="registerMessage"></div>
@@ -3345,6 +3346,32 @@ async function registerForClass(classId) {
     `;
 
     window._registrationQuestions = questions;
+    const preview = document.getElementById('wfRegistrationPreview');
+    const picker = document.getElementById('registerStudent');
+    let estimateData = null;
+    function renderPreview(){
+      if(!preview.isConnected) return;
+      const selected = eligible.find(x=>x.i===Number(picker.value));
+      const cost = charge({},cl);
+      if(cost===null){preview.textContent='Tuition amount requires confirmation; scholarship estimate unavailable.';return;}
+      const base = 'Class tuition: '+money(cost)+'. ';
+      if(!estimateData){preview.textContent=base+'Scholarship estimate unavailable. Registration is still available.';return;}
+      const award=selected && estimateData.awards.find(a=>a.childId===childId(selected.child,selected.i));
+      if(!award){preview.textContent=base+'No approved Wildflower award for this student.';return;}
+      if(!estimateData.signed){preview.textContent=base+'Sign the current Wildflower agreement before assistance can be allocated.';return;}
+      if(Number(cl.enrolledCount||0)>=Number(cl.capacity||0)){preview.textContent=base+'Class currently full. No assistance is allocated to waitlisted registrations.';return;}
+      if(![25,50,75].includes(award.percent)||!Number.isInteger(award.limitCents)||!Number.isInteger(award.usedCents??0)){preview.textContent=base+'Award requires administrator review.';return;}
+      const remaining=Math.max(0,award.limitCents-(award.usedCents||0));
+      const aid=Math.min(cost,remaining,Math.round(cost*award.percent/100));
+      preview.textContent=base+'Estimated Wildflower assistance: '+money(aid)+' ('+award.percent+'% award). Estimated family tuition: '+money(cost-aid)+'. Remaining unallocated award before this class: '+money(remaining)+'. Estimate only; administrator allocation is still required. Registration fees are separate.';
+    }
+    picker.addEventListener('change',renderPreview);
+    (async()=>{try{
+      const uid=currentUser.uid, policy=await wfPolicy();
+      const [awards,agreement]=await Promise.all([db.collection('scholarshipAwards').where('familyId','==',uid).get(),wfAgreementRef(uid,sem,policy.version).get()]);
+      estimateData={awards:awards.docs.map(d=>d.data()).filter(a=>a.semester===sem),signed:agreement.data()?.accepted===true&&agreement.data()?.version===policy.version};
+    }catch(e){console.warn('Scholarship preview unavailable',e);}renderPreview();})();
+
 
   } catch (e) {
     portalNotice(e.message || "Unable to start registration.");
