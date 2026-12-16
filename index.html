@@ -3028,6 +3028,8 @@ async function editClass(id) {
   });
 
   editorFields.push({label:"Second Teacher (optional)",type:"select",value:c.coTeacherUid||"",options:teacherOptions});
+  editorFields.push({label:"Automatic Wildflower allocation",type:"select",value:c.wfAutoEnabled===true?"yes":"no",options:[{value:"no",label:"Disabled"},{value:"yes",label:"Enabled"}]});
+  editorFields.push({label:"Confirmed tuition in dollars (required when enabled)",type:"number",value:Number.isInteger(c.wfTuitionCents)?c.wfTuitionCents/100:""});
   inlineEditor("Edit Class", editorFields, async values => {
     const patch = {};
 
@@ -3039,6 +3041,10 @@ async function editClass(id) {
 
     patch.teacherUid = values[fields.length] || null;
     patch.coTeacherUid = values[fields.length+1] || null;
+    patch.wfAutoEnabled=values[fields.length+2]==="yes";
+    const wfAmount=Number(values[fields.length+3]);
+    patch.wfTuitionCents=Math.round(wfAmount*100);
+    if(!Number.isSafeInteger(patch.wfTuitionCents)||patch.wfTuitionCents<0||(patch.wfAutoEnabled&&(patch.wfTuitionCents<=0||charge({},patch)!==patch.wfTuitionCents))) throw Error("For automatic assistance, enter a fixed numeric class cost and matching confirmed tuition.");
     if(patch.coTeacherUid && patch.coTeacherUid===patch.teacherUid) throw Error("Choose two different teachers.");
 
     if (
@@ -3353,7 +3359,7 @@ async function registerForClass(classId) {
     function renderPreview(){
       if(!preview.isConnected) return;
       const selected = eligible.find(x=>x.i===Number(picker.value));
-      const cost = charge({},cl);
+      const cost = cl.wfAutoEnabled===true?cl.wfTuitionCents:charge({},cl);
       if(cost===null){preview.textContent='Tuition amount requires confirmation; scholarship estimate unavailable.';return;}
       const base = 'Class tuition: '+money(cost)+'. ';
       if(!estimateData){preview.textContent=base+'Scholarship estimate unavailable. Registration is still available.';return;}
@@ -3364,7 +3370,7 @@ async function registerForClass(classId) {
       if(![25,50,75].includes(award.percent)||!Number.isInteger(award.limitCents)||!Number.isInteger(award.usedCents??0)){preview.textContent=base+'Award requires administrator review.';return;}
       const remaining=Math.max(0,award.limitCents-(award.usedCents||0));
       const aid=Math.min(cost,remaining,Math.round(cost*award.percent/100));
-      preview.textContent=base+'Estimated Wildflower assistance: '+money(aid)+' ('+award.percent+'% award). Estimated family tuition: '+money(cost-aid)+'. Remaining unallocated award before this class: '+money(remaining)+'. Estimate only; administrator allocation is still required. Registration fees are separate.';
+      preview.textContent=base+'Estimated Wildflower assistance: '+money(aid)+' ('+award.percent+'% award). Estimated family tuition: '+money(cost-aid)+'. Remaining unallocated award before this class: '+money(remaining)+'. '+(cl.wfAutoEnabled===true?'Eligible assistance is applied at successful registration, subject to current balance.':'Estimate only; administrator allocation is still required.')+' Registration fees are separate.';
     }
     picker.addEventListener('change',renderPreview);
     (async()=>{try{
@@ -3459,6 +3465,9 @@ async function submitInlineRegistration(classId) {
     const policyRef = db.collection("settings").doc("policies");
     const privateRef = db.collection("studentPrivate").doc(studentId);
 
+    const awardId=sem+'__'+currentUser.uid+'__'+sid;
+    const awardQuery=await db.collection('scholarshipAwards').where('familyId','==',currentUser.uid).get();
+    const awardDoc=awardQuery.docs.find(d=>d.id===awardId);
     await db.runTransaction(async tx => {
       const [f, c, r, settings, agreement, policy, privateSnap] = await Promise.all([
         tx.get(familyRef),
@@ -3521,8 +3530,20 @@ async function submitInlineRegistration(classId) {
       const capacity = Number(currentClass.capacity || 0);
 
       const status = count < capacity ? "registered" : "waitlisted";
-
+      let wfFields={};
+      if(status==='registered' && sem==='2027-spring' && currentClass.wfAutoEnabled===true && Number.isSafeInteger(currentClass.wfTuitionCents) && currentClass.wfTuitionCents>0 && awardDoc){
+        const [a,p]=await Promise.all([tx.get(awardDoc.ref),tx.get(db.collection('settings').doc('wildflowerAgreement'))]);
+        const version=p.exists?p.data().version:'1';
+        const signed=await tx.get(wfAgreementRef(currentUser.uid,sem,version));
+        if(a.exists && signed.exists && signed.data().accepted===true && signed.data().version===version){
+          const award=a.data(),cost=currentClass.wfTuitionCents,used=award.usedCents??0;
+          if(![25,50,75].includes(award.percent)||!Number.isSafeInteger(award.limitCents)||!Number.isSafeInteger(used)||used<0||used>award.limitCents)throw Error('Scholarship balance requires administrator review.');
+          const aid=Math.min(award.limitCents-used,Math.round(cost*award.percent/100));
+          if(aid>0){wfFields={chargeCents:cost,assistanceCents:aid,wildflowerCents:aid};tx.update(awardDoc.ref,{usedCents:used+aid,lastRegistrationId:regId,updatedAt:SERVER_TIME()});}
+        }
+      }
       tx.set(regRef, {
+        ...wfFields,
         familyId: currentUser.uid,
         studentId,
         student: {childId:sid, firstName:student.firstName||"", lastName:student.lastName||"", age},
@@ -4397,7 +4418,7 @@ familyWildflowerPage=async function(content){await wfPreviousFamilyPage(content)
 const wfPreviousRegistrationsPage=registrationsPage;
 registrationsPage=async function(content){await wfPreviousRegistrationsPage(content);if(!portalIsFamily()||portalIsAdmin())return;try{const data=await wfEstimateData();if(currentPage==='registrations')content.insertAdjacentHTML('beforeend',wfEstimateCard(data));}catch(e){if(currentPage==='registrations')content.insertAdjacentHTML('beforeend','<p class="notice">Scholarship estimates unavailable.</p>');}};
 const wfPreviousRegister=registerForClass;
-registerForClass=async function(classId){await wfPreviousRegister(classId);const select=$('registerStudent');if(!select||!portalIsFamily())return;const panel=document.createElement('div');panel.className='notice';select.after(panel);try{const data=await wfEstimateData();const family=(await db.collection('families').doc(currentUser.uid).get()).data();const c=data.classes.get(classId)||{};const update=()=>{const i=Number(select.value),kid=family.children?.[i],a=kid&&data.awards.find(a=>a.childId===childId(kid,i));if(!a){panel.hidden=true;return;}panel.hidden=false;const p=wfProjection(data,a),cost=charge({},c);if(data.regs.some(r=>r.classId===classId&&(r.student?.childId===a.childId||r.studentId===a.familyId+'_'+a.childId))){panel.textContent='Already registered for this class.';return;}if(cost===null){panel.textContent='Scholarship estimate unavailable until tuition is confirmed.';return;}const aid=Math.min(p.remaining,Math.round(cost*a.percent/100));panel.textContent=`Planning estimate: ${money(cost)} tuition − ${money(aid)} scholarship = ${money(cost-aid)} family tuition. Projected award remaining after this class: ${money(p.remaining-aid)}. No funds are allocated yet. ${p.unknown?'Other unconfirmed charges may reduce available assistance. ':''}${!data.signed?'Scholarship agreement must be signed. ':''}${Number(c.enrolledCount||0)>=Number(c.capacity||0)?'Class appears full; no assistance applies while waitlisted.':''}`;};select.addEventListener('change',update);update();}catch(e){panel.textContent='Scholarship estimate unavailable; registration is unchanged.';}};
+
 
 
 const wfAdminBase=scholarshipsPage;
