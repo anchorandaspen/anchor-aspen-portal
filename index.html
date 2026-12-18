@@ -4549,7 +4549,7 @@ async function meetTeachersPage(content){
  content.innerHTML=`<div class="card"><h2>Meet Our Teachers</h2>${focus?'<button class="light" onclick="showPage(\'classes\')">Back to Class Registration</button>':''}${focus&&!rows.some(v=>v.uid===focus)?'<p>This teacher has not published a profile yet.</p>':''}${rows.filter(v=>!focus||v.uid===focus).map(v=>`<div class="item"><div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1;min-width:140px"><h3>${escapeHTML(v.name)}</h3><p><strong>Classes:</strong></p>${[...new Set(v.classes)].sort((a,b)=>a.localeCompare(b)).map(n=>`<div>${escapeHTML(n)}</div>`).join('')}</div>${/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v.profilePhoto||'')?`<img alt="Teacher photo" src="${v.profilePhoto}" style="width:120px;max-width:100%;border-radius:8px">`:''}</div><p style="white-space:pre-wrap">${escapeHTML(v.bio||'Biography coming soon.')}</p></div>`).join('')||'<p>No published profiles to display yet.</p>'}${focus?'<button class="light" onclick="showPage(\'meetteachers\')">View all teachers</button>':''}</div>`;
 }
 
-// Batch 7A: isolated, non-persistent preview. No billing or permission changes.
+// Batch 7B: isolated, non-persistent balance simulation. No billing or permission changes.
 function appendTeacherDiscountPreview(form,amount,r){
  const panel=document.createElement('fieldset');panel.style.margin='16px 0';
  panel.innerHTML=`<legend>Teacher-provided tuition assistance — preview</legend>
@@ -4557,10 +4557,30 @@ function appendTeacherDiscountPreview(form,amount,r){
  <label for="tdMode">Discount type</label><select id="tdMode"><option value="none">No discount</option><option value="fixed">Fixed dollar discount / partial waiver</option><option value="percent">Percentage discount</option><option value="full">Full tuition waiver</option></select>
  <label for="tdValue">Discount amount ($ or %)</label><input id="tdValue" type="number" min="0" step="0.01" value="0" disabled>
  <label for="tdNote">Private note (preview only; do not enter confidential information)</label><textarea id="tdNote" rows="2" maxlength="500"></textarea>
- <p id="tdResult" role="status"></p><button type="button" class="light" id="tdClear">Remove preview discount</button>`;
+ <p id="tdResult" role="status"></p>
+ <fieldset><legend>Wildflower and family balance simulation</legend><p>Optional hypothetical award details; this does not look up or change a student's award.</p><label for="tdAwardPercent">Award percentage</label><select id="tdAwardPercent"><option value="0">No new award estimate</option><option>25</option><option>50</option><option>75</option></select><label for="tdAwardRemaining">Available unallocated award ($)</label><input id="tdAwardRemaining" type="number" min="0" step="0.01" value="0"><div id="tdBalance" role="status"></div></fieldset><button type="button" class="light" id="tdClear">Remove preview discount</button>`;
  form.insertBefore(panel,form.querySelector('button[type="submit"]'));
  const mode=panel.querySelector('#tdMode'),value=panel.querySelector('#tdValue'),result=panel.querySelector('#tdResult');
- function update(){value.disabled=!['fixed','percent'].includes(mode.value);value.max=mode.value==='percent'?'100':amount===null?'':String(amount/100);if(amount===null){result.textContent='Confirm tuition before calculating a discount.';return;}const n=Number(value.value);if(!value.disabled&&(value.value===''||!Number.isFinite(n)||n<0||n>Number(value.max))){result.textContent='Enter a valid discount within the tuition or percentage limit.';return;}const discount=mode.value==='full'?amount:mode.value==='fixed'?Math.round(n*100):mode.value==='percent'?Math.round(amount*n/100):0;const aid=r.assistanceCents||0,paid=familyPaid(r,amount);result.textContent='Proposed teacher discount: '+money(discount)+' · Tuition after discount: '+money(amount-discount)+(discount+aid+paid>amount?' · Existing assistance or payments would require reconciliation before applying this discount.':'');}
+ const balance=panel.querySelector('#tdBalance'),percent=panel.querySelector('#tdAwardPercent'),remaining=panel.querySelector('#tdAwardRemaining');
+ function update(){
+ balance.textContent='';value.disabled=!['fixed','percent'].includes(mode.value);value.max=mode.value==='percent'?'100':amount===null?'':String(amount/100);
+ if(amount===null){result.textContent='Confirm tuition before calculating a discount.';return;}
+ const n=Number(value.value);if(!value.disabled&&(value.value===''||!Number.isFinite(n)||n<0||n>Number(value.max))){result.textContent='Enter a valid discount within the tuition or percentage limit.';return;}
+ const discount=mode.value==='full'?amount:mode.value==='fixed'?Math.round(n*100):mode.value==='percent'?Math.round(amount*n/100):0;
+ const reduced=amount-discount,aid=r.assistanceCents||0,fund=r.wildflowerCents||0,sent=r.fundPaidCents||0,paid=familyPaid(r,amount);
+ result.textContent='Proposed teacher discount: '+money(discount)+' · Tuition after discount: '+money(reduced);
+ const conflict=aid+paid>reduced||sent>fund||fund>aid;
+ const cap=Math.round(Number(remaining.value)*100),pct=Number(percent.value);
+ if(!Number.isSafeInteger(cap)||cap<0||remaining.value===''){balance.textContent='Enter a valid remaining award amount.';return;}
+ const ceiling=Math.round(reduced*pct/100);
+ const additional=aid!==fund?0:Math.max(0,Math.min(cap,ceiling-fund,reduced-aid-paid));
+ const lines=['Existing assistance: '+money(aid),'Family payments recorded: '+money(paid),'Balance with existing assistance: '+money(Math.max(0,reduced-aid-paid)),'Estimated additional Wildflower allocation: '+money(additional),'Estimated family balance after additional allocation: '+money(Math.max(0,reduced-aid-paid-additional))];
+ if(conflict)lines.push('BLOCKED: reconcile existing assistance or payments before applying this discount.');
+ if(pct&&fund>ceiling)lines.push('REVIEW: existing Wildflower allocation exceeds the simulated percentage of reduced tuition; no automatic reduction.');
+ if(aid!==fund)lines.push('Existing non-Wildflower assistance requires review; no additional award estimated.');
+ for(const line of lines){const p=document.createElement('p');p.textContent=line;balance.append(p);}
+ }
+ percent.addEventListener('change',update);remaining.addEventListener('input',update);
  mode.addEventListener('change',update);value.addEventListener('input',update);panel.querySelector('#tdClear').onclick=()=>{mode.value='none';value.value='0';panel.querySelector('#tdNote').value='';update();};update();
 }
 
