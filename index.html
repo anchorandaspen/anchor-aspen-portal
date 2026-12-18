@@ -3137,7 +3137,7 @@ function questionRow(q, i) {
         Required
       </label>
 
-      <button type="button" class="danger" onclick="this.closest('.question-row').remove()">Remove Question</button>
+      <button type="button" class="danger" onclick="this.closest('.question-row').remove();portalNotice('Question removed from draft. Click Save Questions to publish.')">Remove Question</button>
     </div>
   `;
 }
@@ -3162,6 +3162,7 @@ function addQuestionRow() {
 }
 
 async function saveQuestionEditor(id) {
+  try {
   const ref = db.collection("classes").doc(id);
   const snap = await ref.get();
 
@@ -3212,11 +3213,13 @@ async function saveQuestionEditor(id) {
   await ref.update({ questions });
 
   portalNotice("Registration questions saved.", "success");
-  showPage(portalIsAdmin()?"classes":"myclasses");
+  await showPage(portalIsAdmin()?"classes":"myclasses");
+  } catch(e) { portalNotice(e.message || "Unable to save questions."); }
 }
 
 /* ===== REGISTRATION ===== */
 
+function questionSignature(qs){return JSON.stringify(qs.map(q=>[q.id,q.label,q.type,q.options||[],!!q.required]));}
 async function registerForClass(classId) {
   try {
     if (!portalRequireRole("family")) return;
@@ -3226,7 +3229,7 @@ async function registerForClass(classId) {
 
     const [familySnap, classSnap, policySnap, settingsSnap] = await Promise.all([
       familyRef.get(),
-      classRef.get(),
+      classRef.get({source:"server"}),
       db.collection("settings").doc("policies").get(),
       db.collection("settings").doc("registration").get()
     ]);
@@ -3400,7 +3403,7 @@ async function submitInlineRegistration(classId) {
     const classRef = db.collection("classes").doc(classId);
 
     const familySnap = await familyRef.get();
-    const classSnap = await classRef.get();
+    const classSnap = await classRef.get({source:"server"});
 
     if (!familySnap.exists || !classSnap.exists) {
       throw Error("Family or class could not be found.");
@@ -3434,6 +3437,7 @@ async function submitInlineRegistration(classId) {
 
     const answers = {};
     const questions = window._registrationQuestions || [];
+    if (questionSignature(questions)!==questionSignature(cl.questions||[])) { await registerForClass(classId); throw Error("Registration questions changed. Please review the updated form and submit again."); }
 
     for (let n = 0; n < questions.length; n++) {
       const q = questions[n];
@@ -3489,6 +3493,7 @@ async function submitInlineRegistration(classId) {
         throw Error("Family is not approved.");
       }
 
+      if(c.exists && questionSignature(c.data().questions||[])!==questionSignature(questions)) throw Error("Registration questions changed. Return to Class Registration and reopen this class.");
       const freshFamily = f.data();
 
       if (
@@ -4279,7 +4284,7 @@ registrationsPage=async function(content){await priorRegistrationsPage(content);
  for(const group of groups.values()){const ds=group.map(x=>x.d),details=document.createElement('details');details.className='item';const summary=document.createElement('summary');summary.textContent=(ds[0].data().className||'Class')+' · '+ds.filter(d=>d.data().status==='registered').length+' registered · '+ds.filter(d=>d.data().status==='waitlisted').length+' waitlisted';details.append(summary);const tools=document.createElement('div');tools.innerHTML=rosterTools(ds.map(rows));details.append(tools);for(const {d,item} of group){if(item){if(d.data().status==='registered')item.insertAdjacentHTML('beforeend',tuitionCheck(d));details.append(item);}}card.append(details);}
 };
 const priorTeacherStudents=teacherStudentsPage;
-teacherStudentsPage=async function(content){await priorTeacherStudents(content);const [cs,rs]=await Promise.all([assignedClasses(),assignedRegistrations()]);const active=cs.docs.filter(d=>!d.data().semester||d.data().semester===currentSemester());const ids=new Set(active.map(d=>d.id));const docs=rs.docs.filter(d=>ids.has(d.data().classId)&&d.data().status==='registered');const row=d=>rosterRow(d.data(),d.data().studentInfo||{});const panel=document.createElement('div');panel.className='card';panel.innerHTML='<h2>Payments</h2>'+active.map(c=>{const ds=docs.filter(d=>d.data().classId===c.id);return `<details class="item"><summary>${escapeHTML(c.data().name)}</summary>${(()=>{let fp=0,sp=0,fo=0,so=0,unknown=0;for(const d of ds){const r=d.data(),cost=charge(r,c.data()),paid=familyPaid(r,cost);fp+=paid;sp+=r.fundPaidCents||0;so+=(r.wildflowerCents||0)-(r.fundPaidCents||0);if(cost===null)unknown++;else fo+=cost-(r.assistanceCents||0)-paid;}return `<p>Family payments: ${money(fp)} · Fund payments recorded: ${money(sp)} · Total recorded: ${money(fp+sp)} · Family outstanding: ${money(fo)}${unknown?' + unconfirmed charges':''} · Fund outstanding: ${money(so)}</p>`;})()}${ds.map(d=>paymentDetail(d,c.data())).join('')}</details>`;}).join('');content.prepend(panel);};
+teacherStudentsPage=async function(content){await priorTeacherStudents(content);const [cs,rs]=await Promise.all([assignedClasses(),assignedRegistrations()]);const active=cs.docs.filter(d=>!d.data().semester||d.data().semester===currentSemester());const ids=new Set(active.map(d=>d.id));const docs=rs.docs.filter(d=>ids.has(d.data().classId)&&d.data().status==='registered');const row=d=>rosterRow(d.data(),d.data().studentInfo||{});const panel=document.createElement('div');panel.className='card';panel.innerHTML='<h2>Payments</h2>'+active.map(c=>{const ds=docs.filter(d=>d.data().classId===c.id);return `<details class="item" data-payment-class="${escapeHTML(c.id)}"><summary>${escapeHTML(c.data().name)}</summary>${(()=>{let fp=0,sp=0,fo=0,so=0,unknown=0;for(const d of ds){const r=d.data(),cost=charge(r,c.data()),paid=familyPaid(r,cost);fp+=paid;sp+=r.fundPaidCents||0;so+=(r.wildflowerCents||0)-(r.fundPaidCents||0);if(cost===null)unknown++;else fo+=cost-(r.assistanceCents||0)-paid;}return `<p>Family payments: ${money(fp)} · Fund payments recorded: ${money(sp)} · Total recorded: ${money(fp+sp)} · Family outstanding: ${money(fo)}${unknown?' + unconfirmed charges':''} · Fund outstanding: ${money(so)}</p>`;})()}${ds.map(d=>paymentDetail(d,c.data())).join('')}</details>`;}).join('');content.prepend(panel);};
 const priorShowPage=showPage;showPage=async function(page){rosterGroups={};return priorShowPage(page);};
 
 
@@ -4291,10 +4296,15 @@ function money(n){return new Intl.NumberFormat('en-US',{style:'currency',currenc
 function charge(r,c){if(Number.isInteger(r.chargeCents)&&r.chargeCents>=0)return r.chargeCents;const s=String(c.cost||'').trim();if(/^free$/i.test(s))return 0;const m=s.match(/^\$?(\d+(?:\.\d{1,2})?)$/);return m?Math.round(Number(m[1])*100):null;}
 function paymentEditor(d){const r=d.data();return `<button class="light" data-id="${escapeHTML(d.id)}" onclick="editPayment(this.dataset.id)">Edit payment</button>`;}
 async function editPayment(id){try{
+ const backPage=currentPage;
  const ref=db.collection('registrations').doc(id),d=await ref.get(),r=d.data(),c=(await db.collection('classes').doc(r.classId).get()).data()||{},amount=charge(r,c),admin=portalIsAdmin();
  const fields=[...(admin?[{label:'Actual charge ($)',type:'number',value:amount===null?'':amount/100},{label:'Tuition assistance / discount ($)',type:'number',value:(r.assistanceCents||0)/100}]:[]),{label:'Family payment received ($)',type:'number',value:familyPaid(r,amount)/100},...(admin?[{label:'Wildflower Fund payment sent ($)',type:'number',value:(r.fundPaidCents||0)/100}]:[])];
- inlineEditor('Edit payment — '+r.studentName,fields,async values=>{if(values.some(v=>v===''||!Number.isFinite(Number(v))||Number(v)<0))throw Error('Enter valid nonnegative amounts.');const cents=values.map(v=>Math.round(Number(v)*100));if(cents.some(v=>!Number.isSafeInteger(v)))throw Error('Invalid amount.');await db.runTransaction(async tx=>{const fresh=await tx.get(ref),x=fresh.data();if(!x||x.status!=='registered')throw Error('Registration is no longer confirmed.');const cls=await tx.get(db.collection('classes').doc(x.classId)),cost=charge(x,cls.data()||{});if(['chargeCents','assistanceCents','wildflowerCents','paidCents','tuitionPaid','fundPaidCents'].some(k=>x[k]!==r[k])||cost!==amount)throw Error('Payment changed. Reopen the editor.');const total=admin?cents[0]:cost,aid=admin?cents[1]:(x.assistanceCents||0),paid=admin?cents[2]:cents[0],fund=admin?cents[3]:(x.fundPaidCents||0);if(x.wildflowerCents&&(total!==cost||aid!==x.assistanceCents))throw Error('Release the Wildflower allocation before changing tuition or assistance.');if(total===null||aid>total||paid>total-aid||fund>(x.wildflowerCents||0))throw Error('Check confirmed tuition, family balance and fund allocation.');const patch={paidCents:paid,tuitionPaid:paid===total-aid};if(admin)Object.assign(patch,{chargeCents:total,assistanceCents:aid,fundPaidCents:fund});tx.update(ref,patch);});await showPage(currentPage);},currentPage);
+ inlineEditor('Edit payment — '+r.studentName,fields,async values=>{if(values.some(v=>v===''||!Number.isFinite(Number(v))||Number(v)<0))throw Error('Enter valid nonnegative amounts.');const cents=values.map(v=>Math.round(Number(v)*100));if(cents.some(v=>!Number.isSafeInteger(v)))throw Error('Invalid amount.');await db.runTransaction(async tx=>{const fresh=await tx.get(ref),x=fresh.data();if(!x||x.status!=='registered')throw Error('Registration is no longer confirmed.');const cls=await tx.get(db.collection('classes').doc(x.classId)),cost=charge(x,cls.data()||{});if(['chargeCents','assistanceCents','wildflowerCents','paidCents','tuitionPaid','fundPaidCents'].some(k=>x[k]!==r[k])||cost!==amount)throw Error('Payment changed. Reopen the editor.');const total=admin?cents[0]:cost,aid=admin?cents[1]:(x.assistanceCents||0),paid=admin?cents[2]:cents[0],fund=admin?cents[3]:(x.fundPaidCents||0);if(x.wildflowerCents&&(total!==cost||aid!==x.assistanceCents))throw Error('Release the Wildflower allocation before changing tuition or assistance.');if(total===null||aid>total||paid>total-aid||fund>(x.wildflowerCents||0))throw Error('Check confirmed tuition, family balance and fund allocation.');const patch={paidCents:paid,tuitionPaid:paid===total-aid};if(admin)Object.assign(patch,{chargeCents:total,assistanceCents:aid,fundPaidCents:fund});tx.update(ref,patch);});await returnFromPayment(backPage,r.classId);},backPage);
+ const form=$("portalInlineForm"), initial=fields.map((_,i)=>$("inlineField"+i).value);
+ const back=()=>{if(fields.some((_,i)=>$("inlineField"+i).value!==initial[i])&&!confirm("Discard unsaved payment changes?"))return;returnFromPayment(backPage,r.classId);};
+ const button=document.createElement("button");button.type="button";button.className="light";button.textContent=backPage==="teacherstudents"?"← Back to Payments":"← Back";button.onclick=back;form.parentElement.prepend(button);$("inlineCancel").onclick=back;
  }catch(e){portalNotice(e.message);}}
+async function returnFromPayment(page,classId){await showPage(page);if(page==="teacherstudents"){const group=[...document.querySelectorAll("details[data-payment-class]")].find(d=>d.dataset.paymentClass===classId);if(group){group.open=true;group.scrollIntoView({block:"nearest"});}}}
 function familyPaid(r,cost){return r.paidCents??(r.tuitionPaid&&cost!==null?Math.max(0,cost-(r.assistanceCents||0)):0);}
 function paymentDetail(d,c){const r=d.data(),cost=charge(r,c),paid=familyPaid(r,cost),fund=r.wildflowerCents||0,sent=r.fundPaidCents||0,net=cost===null?null:Math.max(0,cost-(r.assistanceCents||0));return `<div class="item"><strong>${escapeHTML(r.studentName)}</strong><p>Class fee: ${cost===null?'Unconfirmed':money(cost)} · Family owes: ${net===null?'Unconfirmed':money(net)} · Family paid: ${money(paid)} · Family outstanding: ${net===null?'Unconfirmed':money(net-paid)}</p><p>Wildflower allocation: ${money(fund)} · Fund payment recorded: ${money(sent)} · Fund outstanding: ${money(fund-sent)}</p>${paymentEditor(d)}</div>`;}
 
