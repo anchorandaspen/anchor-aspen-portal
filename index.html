@@ -4740,8 +4740,11 @@ async function openManualRegistration(){
   <p>Record a registration requested by the family. Only approved families with current signed agreements can be enrolled. Administrators can enroll outside normal registration dates.</p>
   <label for="manualFamily">Family</label><select id="manualFamily"><option value="">Choose a family</option>${families.map(d=>{const f=d.data();return `<option value="${escapeHTML(d.id)}">${escapeHTML([f.parentLastName,f.parentFirstName].filter(Boolean).join(', ')||f.email||'Family')} (${escapeHTML(f.email||'')})</option>`;}).join('')}</select>
   <label for="manualStudent">Student</label><select id="manualStudent" disabled></select>
+  <label><input type="checkbox" id="manualShowOutsideAge" class="inline" style="width:auto" disabled> Include classes outside the student’s age range (administrator exception)</label>
   <label for="manualClass">Class</label><select id="manualClass" disabled></select>
-  <div id="manualClassInfo"></div><div id="manualQuestions"></div>
+  <div id="manualClassInfo"></div>
+  <div id="manualAgeWarning" style="display:none"><label><input type="checkbox" id="manualAgeOverride" class="inline" style="width:auto"> I approve this student's enrollment outside the listed age range.</label></div>
+  <div id="manualQuestions"></div>
   <p>Wildflower awards are not automatically allocated by this form. Review any applicable award under Scholarships after registration.</p>
   <label><input type="checkbox" id="manualPermission" class="inline" style="width:auto"> The family requested this registration and provided the answers above.</label>
   <button type="button" id="manualSubmit" disabled>Save registration</button><p id="manualStatus" role="status"></p></div>`;
@@ -4750,12 +4753,15 @@ async function openManualRegistration(){
   const selectedStudent=()=>{const f=selectedFamily()?.data();return (f?.children||[]).find((c,i)=>childId(c,i)===student.value);};
   const selectedClass=()=>classes.find(d=>d.id===classSelect.value);
   const drawClass=()=>{
-   const c=selectedClass()?.data();el('manualPermission').checked=false;status.textContent='';
+   const c=selectedClass()?.data(),child=selectedStudent();el('manualPermission').checked=false;status.textContent='';
+   el('manualAgeOverride').checked=false;el('manualAgeWarning').style.display='none';
    el('manualClassInfo').innerHTML='';el('manualQuestions').innerHTML='';save.disabled=true;
    if(!c)return;
    try{
     const result=manualEnrollmentStatus(c);
-    el('manualClassInfo').innerHTML=`<p><strong>Class cost:</strong> ${escapeHTML(listedClassCost(c))} · ${escapeHTML(c.classTime||'Time not specified')}</p><p><strong>Expected status:</strong> ${result==='registered'?'Registered':'Waitlisted'} (confirmed again when saved)</p>${classFieldTripInfo(c)}`;
+    const outside=child&&!manualClassEligible(c,manualStudentAge(child),sem);
+    el('manualClassInfo').innerHTML=`<p><strong>Class cost:</strong> ${escapeHTML(listedClassCost(c))} · ${escapeHTML(c.classTime||'Time not specified')}</p><p><strong>Expected status:</strong> ${result==='registered'?'Registered':'Waitlisted'} (confirmed again when saved)</p>${outside?`<p class="notice">Age exception: student age ${escapeHTML(manualStudentAge(child))}; class age range ${escapeHTML(c.minAge)}–${escapeHTML(c.maxAge)}. Confirm the exception below.</p>`:''}${classFieldTripInfo(c)}`;
+    el('manualAgeWarning').style.display=outside?'':'none';
     el('manualQuestions').innerHTML=(c.questions||[]).map(manualQuestionHtml).join('');
     save.disabled=false;
    }catch(e){status.textContent=e.message;}
@@ -4763,14 +4769,16 @@ async function openManualRegistration(){
   const drawStudents=()=>{
    const f=selectedFamily()?.data(),kids=(f?.children||[]).map((c,i)=>({c,id:childId(c,i)})).sort((a,b)=>childLabel(a.c).localeCompare(childLabel(b.c)));
    student.innerHTML='<option value="">Choose a student</option>'+kids.map(({c,id})=>`<option value="${escapeHTML(id)}">${escapeHTML(childLabel(c))} — age ${escapeHTML(manualStudentAge(c)??'unknown')}</option>`).join('');
-   student.disabled=!kids.length;drawClasses();
+   student.disabled=!kids.length;el('manualShowOutsideAge').checked=false;drawClasses();
   };
   const drawClasses=()=>{
-   const child=selectedStudent(),eligible=child?classes.filter(d=>manualClassEligible(d.data(),manualStudentAge(child),sem)):[];
-   classSelect.innerHTML='<option value="">Choose an eligible class</option>'+eligible.map(d=>`<option value="${escapeHTML(d.id)}">${escapeHTML(d.data().name||'Class')} — ${escapeHTML(listedClassCost(d.data()))}</option>`).join('');
-   classSelect.disabled=!eligible.length;drawClass();if(child&&!eligible.length)status.textContent='No active classes match this student’s age.';
+   const child=selectedStudent(),age=child?manualStudentAge(child):NaN,showOutside=el('manualShowOutsideAge').checked;
+   el('manualShowOutsideAge').disabled=!child;
+   const eligible=child?classes.filter(d=>manualAdminClassAllowed(d.data(),age,sem,showOutside)):[];
+   classSelect.innerHTML='<option value="">Choose a class</option>'+eligible.map(d=>`<option value="${escapeHTML(d.id)}">${escapeHTML(d.data().name||'Class')} — ${escapeHTML(listedClassCost(d.data()))}${manualClassEligible(d.data(),age,sem)?'':' (outside age range)'}</option>`).join('');
+   classSelect.disabled=!eligible.length;drawClass();if(child&&!eligible.length)status.textContent='No classes available for this student. Check the age exception option if appropriate.';
   };
-  family.onchange=drawStudents;student.onchange=drawClasses;classSelect.onchange=drawClass;el('manualBack').onclick=()=>showPage('registrations');drawStudents();
+  family.onchange=drawStudents;student.onchange=()=>{el('manualShowOutsideAge').checked=false;drawClasses();};el('manualShowOutsideAge').onchange=drawClasses;classSelect.onchange=drawClass;el('manualBack').onclick=()=>showPage('registrations');drawStudents();
   save.onclick=async()=>{
    if(save.disabled)return;status.textContent='';save.disabled=true;
    const f=selectedFamily(),child=selectedStudent(),c=selectedClass(),sid=student.value,questions=c?.data().questions||[];
@@ -4778,7 +4786,9 @@ async function openManualRegistration(){
     if(!f||!child||!c||!el('manualPermission').checked)throw Error('Choose a family, student and class, and confirm the family requested registration.');
     const answers=Object.fromEntries(questions.map((q,i)=>[q.id,{question:q.label,answer:q.type==='checkbox'?[...panel.querySelectorAll('.manual-check-'+i+':checked')].map(x=>x.value):(el('manualQ'+i)?.value||'').trim()}]));
     validateManualAnswers(questions,answers);
-    const result=await commitManualRegistration({familyId:f.id,sid,classId:c.id,questions,answers,sem,adminUid:uid});
+    const ageOverride=el('manualShowOutsideAge').checked&&el('manualAgeOverride').checked;
+    if(!manualClassEligible(c.data(),manualStudentAge(child),sem)&&!ageOverride)throw Error('Confirm the age-range exception before saving.');
+    const result=await commitManualRegistration({familyId:f.id,sid,classId:c.id,questions,answers,sem,adminUid:uid,ageOverride});
     if(currentUser?.uid===uid&&panel.isConnected){
       await showPage('registrations');
       if(currentUser?.uid===uid&&currentPage==='registrations')portalNotice(result==='registered'?'Student registered successfully.':'Student added to the waitlist.','success');
@@ -4787,7 +4797,14 @@ async function openManualRegistration(){
   };
  }catch(e){if(currentUser?.uid===uid&&currentPage==='registrations')portalNotice(e.message||'Unable to load registration.');}
 }
-async function commitManualRegistration({familyId,sid,classId,questions,answers,sem,adminUid}){
+// Batch 7N: administrators may explicitly approve an age exception; family eligibility is unchanged.
+function manualAdminClassAllowed(c,age,sem,ageOverride=false){
+ if(manualClassEligible(c,age,sem))return true;
+ return ageOverride===true&&c.active===true&&(!c.semester||c.semester===sem)&&Number.isInteger(age)&&age>=0&&age<=25
+ &&c.minAge!==undefined&&c.maxAge!==undefined&&Number.isFinite(Number(c.minAge))&&Number.isFinite(Number(c.maxAge))
+ &&Number(c.minAge)>=0&&Number(c.maxAge)>=Number(c.minAge)&&(age<Number(c.minAge)||age>Number(c.maxAge));
+}
+async function commitManualRegistration({familyId,sid,classId,questions,answers,sem,adminUid,ageOverride=false}){
  if(!portalIsAdmin()||currentUser?.uid!==adminUid||sem!==currentSemester())throw Error('Administrator access required.');
  validateManualAnswers(questions,answers);
  const fref=db.collection('families').doc(familyId),cref=db.collection('classes').doc(classId),studentId=familyId+'_'+sid,regId=familyId+'__'+sid+'__'+classId,rref=db.collection('registrations').doc(regId);
@@ -4798,7 +4815,7 @@ async function commitManualRegistration({familyId,sid,classId,questions,answers,
   if(!student)throw Error('Student no longer exists in this family.');
   if(r.exists)throw Error('This student is already registered or waitlisted for this class.');
   const age=manualStudentAge(student),cl=c.data()||{};
-  if(!c.exists||!manualClassEligible(cl,age,sem))throw Error('Class is inactive, outside the semester, or does not match the student’s age.');
+  if(!c.exists||!manualAdminClassAllowed(cl,age,sem,ageOverride))throw Error('Class is inactive, outside the semester, or requires an approved age-range exception.');
   if(questionSignature(cl.questions||[])!==questionSignature(questions))throw Error('Registration questions changed. Reopen the form.');
   const p=policy.data()||{},a=agreement.data()||{},w=waiver.data()||{};
   if(a.accepted!==true||a.policyVersion!==(p.codeVersion||'1'))throw Error('The family must sign the current Code of Conduct first.');
