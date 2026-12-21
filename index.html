@@ -1978,7 +1978,7 @@ async function teacherClassesPage(content) {
  const list=$('teacherRosterList');
  const docs=cs.docs.filter(d=>!d.data().semester||d.data().semester===currentSemester()).sort((a,b)=>String(a.data().name).localeCompare(String(b.data().name)));
  if(!docs.length)list.textContent='No assigned classes found.';
- for(const d of docs){const el=document.createElement('details');el.className='item';const title=document.createElement('summary');title.textContent=d.data().name||'Class';const panel=document.createElement('div');el.append(title,panel);list.append(el);el.addEventListener('toggle',async()=>{if(!el.open){panel.replaceChildren();return;}for(const other of list.querySelectorAll(':scope > details'))if(other!==el){other.open=false;other.lastElementChild.replaceChildren();}panel.textContent='Loading roster…';try{await openAttendance(d.id,panel);if(panel.isConnected&&el.open){const b=document.createElement('button');b.className='light';b.textContent='Manage Registration Questions';b.onclick=()=>editClassQuestions(d.id);panel.append(b);}}catch(e){panel.textContent=e.message;}});}
+ for(const d of docs){const el=document.createElement('details');el.className='item';const title=document.createElement('summary');title.textContent=d.data().name||'Class';const panel=document.createElement('div');el.append(title,panel);list.append(el);el.addEventListener('toggle',async()=>{if(!el.open){panel.replaceChildren();return;}for(const other of list.querySelectorAll(':scope > details'))if(other!==el){other.open=false;other.lastElementChild.replaceChildren();}panel.textContent='Loading roster…';try{await openAttendance(d.id,panel);if(panel.isConnected&&el.open){panel.insertAdjacentHTML('beforeend',classFieldTripInfo(d.data()));const b=document.createElement('button');b.className='light';b.textContent='Manage Registration Questions';b.onclick=()=>editClassQuestions(d.id);panel.append(b);}}catch(e){panel.textContent=e.message;}});}
 }
 
 // ============================================================
@@ -2830,6 +2830,7 @@ async function classesPage(content) {
   const teacherOptions = teachers
     ? teachers.docs
         .filter(d => d.data().active === true)
+        .sort((a,b)=>String(a.data().name||a.data().email||a.id).localeCompare(String(b.data().name||b.data().email||b.id),undefined,{sensitivity:"base"}))
         .map(d => `<option value="${d.id}">${escapeHTML(d.data().name || d.data().email || d.id)}</option>`)
         .join("")
     : "";
@@ -2918,6 +2919,9 @@ function classEditorForm(teacherOptions) {
     <label>Additional Information</label>
     <textarea id="newClassAdditional"></textarea>
 
+    <label for="newClassFieldTrip">Field trip information (optional)</label>
+    <textarea id="newClassFieldTrip" rows="4" placeholder="Date, destination, cost, transportation, parent supervision and permission details"></textarea>
+
     <label>Primary Teacher</label>
     <select id="newClassTeacher">
       <option value="">Unassigned</option>
@@ -2965,6 +2969,7 @@ async function addClass() {
     supplies: document.getElementById("newClassSupplies").value.trim(),
     parentHelper: document.getElementById("newParentHelper").value.trim(),
     additionalInfo: document.getElementById("newClassAdditional").value.trim(),
+    fieldTripInfo: document.getElementById("newClassFieldTrip").value.trim(),
     questions: [],
     enrolledCount: 0,
     waitlistCount: 0,
@@ -2992,7 +2997,8 @@ async function editClass(id) {
   const teacherOptions = [
     { value: "", label: "Unassigned" },
     ...teachersSnap.docs
-      .filter(d => d.data().active === true)
+       .filter(d => d.data().active === true)
+      .sort((a,b)=>String(a.data().name||a.data().email||a.id).localeCompare(String(b.data().name||b.data().email||b.id),undefined,{sensitivity:"base"}))
       .map(d => ({
         value: d.id,
         label: d.data().name || d.data().email || d.id
@@ -3013,7 +3019,8 @@ async function editClass(id) {
     { label: "Prerequisites", key: "prerequisites", type: "textarea" },
     { label: "Supplies", key: "supplies", type: "textarea" },
     { label: "Parent helper information", key: "parentHelper", type: "textarea" },
-    { label: "Additional information", key: "additionalInfo", type: "textarea" }
+    { label: "Additional information", key: "additionalInfo", type: "textarea" },
+    { label: "Field trip information (optional)", key: "fieldTripInfo", type: "textarea" }
   ];
 
   const editorFields = fields.map(f => ({
@@ -3342,6 +3349,7 @@ async function registerForClass(classId) {
       <div class="card">
         <button type="button" class="light" onclick="showPage('classes')">← Back to Class Registration</button>
         <h2>Register for ${escapeHTML(cl.name)}</h2>
+        ${classFieldTripInfo(cl)}
 
         <label>Choose student</label>
         <select id="registerStudent">
@@ -3722,7 +3730,7 @@ async function teacherContractPage(content) {
 
   const signed = agreement.exists &&
     agreement.data().accepted === true &&
-    agreement.data().version === (p.teacherVersion || "1");
+    String(agreement.data().version) === String(p.teacherVersion || "1");
 
   content.innerHTML = `
     <div class="card">
@@ -3734,7 +3742,7 @@ async function teacherContractPage(content) {
 
       ${signed
         ? `<div class="notice success">
-             Contract accepted on ${escapeHTML(fmtDate(agreement.data().signedAt))}.
+             <span id="teacherContractAccepted">Contract accepted on ${escapeHTML(fmtDate(agreement.data().signedAt))}.</span>
            </div>`
         : `
           <label>Full Name</label>
@@ -3745,7 +3753,7 @@ async function teacherContractPage(content) {
             I have read and agree to the Teacher Contract.
           </label>
 
-          <button onclick="signTeacherContract()">Accept Teacher Contract</button>
+          <button id="teacherContractSignButton" data-contract-version="${escapeHTML(String(p.teacherVersion||'1'))}" data-contract-text="${escapeHTML(JSON.stringify(p.teacherContract||''))}" ${String(p.teacherContract||'').trim()?'':'disabled'} onclick="signTeacherContract()">Accept Teacher Contract</button>
         `}
     </div>
   `;
@@ -3753,27 +3761,28 @@ async function teacherContractPage(content) {
 
 async function signTeacherContract() {
   if (!portalRequireRole("teacher")) return;
-
-  const name = document.getElementById("teacherSignName").value.trim();
-
-  if (!name || !document.getElementById("teacherSignAgree").checked) {
-    portalNotice("Enter your name and agree to the contract.");
-    return;
-  }
-
-  const policySnap = await db.collection("settings").doc("policies").get();
-  const p = policySnap.exists ? policySnap.data() : {};
-
-  await db.collection("teacherAgreements").doc(currentUser.uid).set({
-    teacherUid: currentUser.uid,
-    name,
-    accepted: true,
-    version: p.teacherVersion || "1",
-    signedAt: SERVER_TIME()
-  }, { merge: true });
-
-  portalNotice("Teacher contract accepted.", "success");
-  showPage("teachercontract");
+  const name=$("teacherSignName")?.value.trim(),button=$("teacherContractSignButton");
+  if(!button||button.disabled)return;
+  if(!name||!$("teacherSignAgree")?.checked)return portalNotice("Enter your name and agree to the contract.");
+  const uid=currentUser.uid,version=button.dataset.contractVersion,displayedText=JSON.parse(button.dataset.contractText);
+  button.disabled=true;button.textContent="Saving contract...";
+  try{
+    const policyRef=db.collection("settings").doc("policies"),agreementRef=db.collection("teacherAgreements").doc(uid);
+    await db.runTransaction(async tx=>{
+      const p=(await tx.get(policyRef)).data()||{};
+      if(!String(p.teacherContract||'').trim()||String(p.teacherVersion||'1')!==version||(p.teacherContract||'')!==displayedText)throw Error("The contract changed. Reopen Teacher Contract and review the current version.");
+      if(currentUser?.uid!==uid)throw Error("Your account changed. Please sign in again.");
+      tx.set(agreementRef,{teacherUid:uid,name,accepted:true,version,signedAt:SERVER_TIME()},{merge:true});
+    });
+    if(currentUser?.uid!==uid||currentPage!=="teachercontract")return;
+    await showPage("teachercontract");
+    if(currentUser?.uid===uid&&currentPage==="teachercontract"){
+      if($("teacherContractSignButton"))portalNotice("Your signature was saved. A newer version may now be available; please review the contract.");
+      else if($("teacherContractAccepted"))portalNotice("Teacher contract accepted and saved.","success");
+      else portalNotice("Your signature was saved, but the page could not reload. Reopen Teacher Contract to verify.");
+    }
+  }catch(e){if(currentUser?.uid===uid&&currentPage==="teachercontract")portalNotice(e.message||"Unable to save your contract. Please try again.");}
+  finally{if(button.isConnected){button.disabled=false;button.textContent="Accept Teacher Contract";}}
 }
 
 /* ===== SCHEDULE ===== */
@@ -3875,7 +3884,7 @@ async function registrationsPage(content) {
     const settings=(await db.collection("settings").doc("registration").get()).data()||{}; const canCancel=settings.enabled===true && (!settings.closeAt || Date.now()<=settings.closeAt.toMillis());
     const groups=new Map((f.children||[]).map((c,i)=>[currentUser.uid+"_"+childId(c,i),{name:childLabel(c),rows:[]} ]));
     for(const doc of registrations){const r=doc.data();const key=r.studentId||r.studentName||doc.id;if(!groups.has(key))groups.set(key,{name:r.studentName||"Student",rows:[]});groups.get(key).rows.push({...r,registrationDocId:doc.id});}
-    content.innerHTML=`<div class="card"><h2>My Registrations</h2>${[...groups.values()].map(g=>`<div class="item"><h3>${escapeHTML(g.name)}</h3>${g.rows.length?g.rows.sort((a,b)=>String(a.className||"").localeCompare(String(b.className||""))).map(r=>{const c=classInfo.get(r.classId)||{};return `<details class="item"><summary><strong>${escapeHTML(c.name||r.className||"Class")}</strong> · ${statusLabel(r.status)}</summary><p>Class time: ${escapeHTML(c.classTime||"To be announced")}</p><p>Class fee: ${escapeHTML(c.cost||"Not specified")}</p><p>Teacher: ${escapeHTML(c.instructorName||"To be announced")}</p>${canCancel&&["registered","waitlisted"].includes(r.status)?`<button class="danger" data-id="${escapeHTML(r.registrationDocId)}" onclick="cancelRegistration(this.dataset.id)">${r.status==="waitlisted"?"Withdraw from Waitlist":"Cancel Registration"}</button>`:""}</details>`;}).join(""):"<p>No registrations yet.</p>"}</div>`).join("")||"<p>No students yet.</p>"}</div>`;
+    content.innerHTML=`<div class="card"><h2>My Registrations</h2>${[...groups.values()].map(g=>`<div class="item"><h3>${escapeHTML(g.name)}</h3>${g.rows.length?g.rows.sort((a,b)=>String(a.className||"").localeCompare(String(b.className||""))).map(r=>{const c=classInfo.get(r.classId)||{};return `<details class="item"><summary><strong>${escapeHTML(c.name||r.className||"Class")}</strong> · ${statusLabel(r.status)}</summary><p>Class time: ${escapeHTML(c.classTime||"To be announced")}</p><p>Class fee: ${escapeHTML(c.cost||"Not specified")}</p><p>Teacher: ${escapeHTML(c.instructorName||"To be announced")}</p>${classFieldTripInfo(c)}${canCancel&&["registered","waitlisted"].includes(r.status)?`<button class="danger" data-id="${escapeHTML(r.registrationDocId)}" onclick="cancelRegistration(this.dataset.id)">${r.status==="waitlisted"?"Withdraw from Waitlist":"Cancel Registration"}</button>`:""}</details>`;}).join(""):"<p>No registrations yet.</p>"}</div>`).join("")||"<p>No students yet.</p>"}</div>`;
     return;
   }
   let html = `
@@ -4279,7 +4288,8 @@ const priorShowPage=showPage;showPage=async function(page){rosterGroups={};retur
 
 function listedClassCost(c){const raw=String(c.cost??'').trim();if(!raw)return 'Not specified';const n=charge({},c);return n===null?raw:n===0?'Free':money(n);}
 function classRegistrationOverview(c){return `<p><strong>Class cost:</strong> ${escapeHTML(listedClassCost(c))}</p><p class="small">Teacher: ${escapeHTML(c.instructorName||'To be announced')} · Time: ${escapeHTML(c.classTime||'To be announced')} · Ages: ${escapeHTML(c.minAge!=null&&c.maxAge!=null?`${c.minAge}–${c.maxAge}`:'Not specified')}</p>`;}
-function classDetails(c){const line=(k,v)=>v===undefined||v===null||v===''?'':`<p><strong>${k}:</strong> ${escapeHTML(v)}</p>`;return line('Instructor',c.instructorName)+line('Cost',c.cost)+line('Age Range',c.minAge!=null&&c.maxAge!=null?`${c.minAge}–${c.maxAge}`:'')+line('Class Time',c.classTime)+(c.description?`<h4>Class Description</h4><p>${escapeHTML(c.description)}</p>`:'')+'<hr>'+line('Class Length',c.classLength)+line('Minimum Enrollment',c.minEnrollment)+line('Maximum Enrollment',c.capacity)+line('Prerequisites',c.prerequisites)+'<hr>'+line('Supplies',c.supplies)+line('Parent Helper',c.parentHelper)+line('Additional Info',c.additionalInfo);}
+function classFieldTripInfo(c){const info=String(c.fieldTripInfo??'').trim();return info?`<div class="item"><strong>Field trip information</strong><p style="white-space:pre-wrap;overflow-wrap:anywhere">${escapeHTML(info)}</p></div>`:'';}
+function classDetails(c){const line=(k,v)=>v===undefined||v===null||v===''?'':`<p><strong>${k}:</strong> ${escapeHTML(v)}</p>`;return line('Instructor',c.instructorName)+line('Cost',c.cost)+line('Age Range',c.minAge!=null&&c.maxAge!=null?`${c.minAge}–${c.maxAge}`:'')+line('Class Time',c.classTime)+(c.description?`<h4>Class Description</h4><p>${escapeHTML(c.description)}</p>`:'')+'<hr>'+line('Class Length',c.classLength)+line('Minimum Enrollment',c.minEnrollment)+line('Maximum Enrollment',c.capacity)+line('Prerequisites',c.prerequisites)+'<hr>'+line('Supplies',c.supplies)+line('Parent Helper',c.parentHelper)+line('Additional Info',c.additionalInfo)+classFieldTripInfo(c);}
 async function editTeacherAssignments(uid){if(!portalIsAdmin())return;const [t,cs]=await Promise.all([db.collection('teachers').doc(uid).get(),db.collection('classes').get()]);const v=t.data();setContent(`<div class="card"><h2>Edit Teacher</h2><label>Name</label><input id="etName" value="${escapeHTML(v.name)}"><label>Contact email (does not change sign-in)</label><input id="etEmail" type="email" value="${escapeHTML(v.email)}"><label>Phone</label><input id="etPhone" value="${escapeHTML(v.phone||'')}"><h3>Assigned classes — ${currentSemester()}</h3>${[...cs.docs].sort((a,b)=>String(a.data().name).localeCompare(String(b.data().name))).map(d=>`<label><input type="checkbox" class="etClass" value="${escapeHTML(d.id)}" ${assignedTo(d.data(),uid)?'checked':''}> ${escapeHTML(d.data().name)}${d.data().teacherUid&&d.data().teacherUid!==uid?' (assigned to another teacher)':''}</label>`).join('')}<button data-id="${escapeHTML(uid)}" onclick="saveTeacherAssignments(this.dataset.id)">Save Teacher</button><button onclick="showPage('teachers')">Cancel</button></div>`);}
 async function saveTeacherAssignments(uid){try{if(!portalIsAdmin())return;const name=$('etName').value.trim(),email=$('etEmail').value.trim(),phone=$('etPhone').value.trim();if(!name||!email)throw Error('Name and email required.');const selected=new Set([...document.querySelectorAll('.etClass:checked')].map(e=>e.value));const cs=await db.collection('classes').get();const batch=db.batch();let count=1;batch.update(db.collection('teachers').doc(uid),{name,email,phone,updatedAt:SERVER_TIME()});for(const d of cs.docs){const c=d.data();if(selected.has(d.id)===assignedTo(c,uid))continue;let ids=[...new Set([c.teacherUid,c.coTeacherUid].filter(Boolean))];if(selected.has(d.id)){if(ids.length>=2)throw Error(c.name+' already has two teachers. Edit the class to replace one.');ids.push(uid);}else ids=ids.filter(x=>x!==uid);const regs=await db.collection('registrations').where('classId','==',d.id).get();count+=1+regs.size;if(count>500)throw Error('Too many records for one update.');batch.update(d.ref,{teacherUid:ids[0]||null,coTeacherUid:ids[1]||null});regs.docs.forEach(x=>batch.update(x.ref,{teacherUid:ids[0]||null}));}await batch.commit();await showPage('teachers');portalNotice('Teacher saved.','success');}catch(e){portalNotice(e.message);}}
 
