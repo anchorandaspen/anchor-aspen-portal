@@ -3890,6 +3890,7 @@ async function registrationsPage(content) {
   let html = `
     <div class="card">
       <h2>${admin ? "All Registrations" : family && !teacher ? "My Registrations" : "Class Registrations"}</h2>
+      ${admin ? '<button type="button" onclick="openManualRegistration()">Register a Student</button>' : ""}
   `;
 
   if (!registrations.length) {
@@ -4667,5 +4668,119 @@ conductPage=async function(content){
   content.insertAdjacentHTML('beforeend',`<div class="card"><h2>Sick Policy</h2><div style="white-space:pre-wrap">${escapeHTML(v.text)}</div></div>`);
  }catch(e){portalNotice('Unable to load the sick policy. Please contact co-op leadership.');}
 };
+
+
+// Batch 7I: administrators can record a family-authorized enrollment.
+function manualStudentAge(student){return student.dateOfBirth?ageFromDob(student.dateOfBirth):student.age;}
+function manualClassEligible(c,age,sem){
+ return c.active===true&&(!c.semester||c.semester===sem)&&Number.isInteger(age)
+ &&c.minAge!==undefined&&c.maxAge!==undefined&&Number.isFinite(Number(c.minAge))&&Number.isFinite(Number(c.maxAge))
+ &&age>=Number(c.minAge)&&age<=Number(c.maxAge);
+}
+function manualEnrollmentStatus(c){
+ const count=Number(c.enrolledCount??0),waiting=Number(c.waitlistCount??0),capacity=Number(c.capacity);
+ if(![count,waiting,capacity].every(Number.isSafeInteger)||count<0||waiting<0||capacity<1||count>capacity)throw Error('Class capacity or counts need administrator review.');
+ return count<capacity&&waiting===0?'registered':'waitlisted';
+}
+function manualQuestionHtml(q,i){
+ const label=escapeHTML(q.label||'Question')+(q.required?' *':''),id='manualQ'+i;
+ if(q.type==='checkbox')return `<fieldset><legend>${label}</legend>${(q.options||[]).map(o=>`<label><input type="checkbox" class="manual-check-${i} inline" style="width:auto" value="${escapeHTML(o)}"> ${escapeHTML(o)}</label>`).join('')}</fieldset>`;
+ if(['yesno','dropdown'].includes(q.type))return `<label for="${id}">${label}</label><select id="${id}"><option value="">Choose</option>${(q.type==='yesno'?['Yes','No']:q.options||[]).map(o=>`<option value="${escapeHTML(o)}">${escapeHTML(o)}</option>`).join('')}</select>`;
+ return `<label for="${id}">${label}</label>${q.type==='paragraph'?`<textarea id="${id}" rows="3"></textarea>`:`<input id="${id}">`}`;
+}
+function validateManualAnswers(questions,answers){
+ for(const q of questions){
+  const answer=answers[q.id]?.answer;
+  if(q.required&&(!answer||(Array.isArray(answer)&&!answer.length)))throw Error('Please answer: '+q.label);
+  if(q.type==='checkbox'&&(!Array.isArray(answer)||answer.some(v=>!(q.options||[]).includes(v))))throw Error('Invalid choices: '+q.label);
+  if(q.type==='dropdown'&&answer&&!q.options?.includes(answer))throw Error('Invalid choice: '+q.label);
+  if(q.type==='yesno'&&answer&&!['Yes','No'].includes(answer))throw Error('Invalid choice: '+q.label);
+ }
+}
+async function openManualRegistration(){
+ if(!portalIsAdmin())return;
+ const uid=currentUser.uid,sem=currentSemester();
+ const root=$('dashboardContent');
+ root.innerHTML='<div class="card"><h2>Register a Student</h2><p>Loading families and classes...</p><button type="button" class="light" onclick="showPage(\'registrations\')">Back to All Registrations</button></div>';
+ try{
+  const [fs,cs]=await Promise.all([db.collection('families').get(),db.collection('classes').get()]);
+  if(currentUser?.uid!==uid||currentPage!=='registrations'||!portalIsAdmin())return;
+  const families=fs.docs.filter(d=>isApproved(d.data())&&isFamilyEnabled(d.data())).sort((a,b)=>{const key=d=>[d.data().parentLastName,d.data().parentFirstName,d.data().email].filter(Boolean).join(' ');return key(a).localeCompare(key(b),undefined,{sensitivity:'base'});});
+  const classes=cs.docs.filter(d=>d.data().active===true&&(!d.data().semester||d.data().semester===sem)).sort((a,b)=>String(a.data().name||'').localeCompare(String(b.data().name||'')));
+  root.innerHTML=`<div class="card" id="manualRegistrationPanel"><button type="button" class="light" id="manualBack">← Back to All Registrations</button><h2>Register a Student</h2>
+  <p>Record a registration requested by the family. Only approved families with current signed agreements can be enrolled. Administrators can enroll outside normal registration dates.</p>
+  <label for="manualFamily">Family</label><select id="manualFamily"><option value="">Choose a family</option>${families.map(d=>{const f=d.data();return `<option value="${escapeHTML(d.id)}">${escapeHTML([f.parentLastName,f.parentFirstName].filter(Boolean).join(', ')||f.email||'Family')} (${escapeHTML(f.email||'')})</option>`;}).join('')}</select>
+  <label for="manualStudent">Student</label><select id="manualStudent" disabled></select>
+  <label for="manualClass">Class</label><select id="manualClass" disabled></select>
+  <div id="manualClassInfo"></div><div id="manualQuestions"></div>
+  <p>Wildflower awards are not automatically allocated by this form. Review any applicable award under Scholarships after registration.</p>
+  <label><input type="checkbox" id="manualPermission" class="inline" style="width:auto"> The family requested this registration and provided the answers above.</label>
+  <button type="button" id="manualSubmit" disabled>Save registration</button><p id="manualStatus" role="status"></p></div>`;
+  const panel=$('manualRegistrationPanel'),el=id=>panel.querySelector('#'+id),family=el('manualFamily'),student=el('manualStudent'),classSelect=el('manualClass'),save=el('manualSubmit'),status=el('manualStatus');
+  const selectedFamily=()=>families.find(d=>d.id===family.value);
+  const selectedStudent=()=>{const f=selectedFamily()?.data();return (f?.children||[]).find((c,i)=>childId(c,i)===student.value);};
+  const selectedClass=()=>classes.find(d=>d.id===classSelect.value);
+  const drawClass=()=>{
+   const c=selectedClass()?.data();el('manualPermission').checked=false;status.textContent='';
+   el('manualClassInfo').innerHTML='';el('manualQuestions').innerHTML='';save.disabled=true;
+   if(!c)return;
+   try{
+    const result=manualEnrollmentStatus(c);
+    el('manualClassInfo').innerHTML=`<p><strong>Class cost:</strong> ${escapeHTML(listedClassCost(c))} · ${escapeHTML(c.classTime||'Time not specified')}</p><p><strong>Expected status:</strong> ${result==='registered'?'Registered':'Waitlisted'} (confirmed again when saved)</p>${classFieldTripInfo(c)}`;
+    el('manualQuestions').innerHTML=(c.questions||[]).map(manualQuestionHtml).join('');
+    save.disabled=false;
+   }catch(e){status.textContent=e.message;}
+  };
+  const drawStudents=()=>{
+   const f=selectedFamily()?.data(),kids=(f?.children||[]).map((c,i)=>({c,id:childId(c,i)})).sort((a,b)=>childLabel(a.c).localeCompare(childLabel(b.c)));
+   student.innerHTML='<option value="">Choose a student</option>'+kids.map(({c,id})=>`<option value="${escapeHTML(id)}">${escapeHTML(childLabel(c))} — age ${escapeHTML(manualStudentAge(c)??'unknown')}</option>`).join('');
+   student.disabled=!kids.length;drawClasses();
+  };
+  const drawClasses=()=>{
+   const child=selectedStudent(),eligible=child?classes.filter(d=>manualClassEligible(d.data(),manualStudentAge(child),sem)):[];
+   classSelect.innerHTML='<option value="">Choose an eligible class</option>'+eligible.map(d=>`<option value="${escapeHTML(d.id)}">${escapeHTML(d.data().name||'Class')} — ${escapeHTML(listedClassCost(d.data()))}</option>`).join('');
+   classSelect.disabled=!eligible.length;drawClass();if(child&&!eligible.length)status.textContent='No active classes match this student’s age.';
+  };
+  family.onchange=drawStudents;student.onchange=drawClasses;classSelect.onchange=drawClass;el('manualBack').onclick=()=>showPage('registrations');drawStudents();
+  save.onclick=async()=>{
+   if(save.disabled)return;status.textContent='';save.disabled=true;
+   const f=selectedFamily(),child=selectedStudent(),c=selectedClass(),sid=student.value,questions=c?.data().questions||[];
+   try{
+    if(!f||!child||!c||!el('manualPermission').checked)throw Error('Choose a family, student and class, and confirm the family requested registration.');
+    const answers=Object.fromEntries(questions.map((q,i)=>[q.id,{question:q.label,answer:q.type==='checkbox'?[...panel.querySelectorAll('.manual-check-'+i+':checked')].map(x=>x.value):(el('manualQ'+i)?.value||'').trim()}]));
+    validateManualAnswers(questions,answers);
+    const result=await commitManualRegistration({familyId:f.id,sid,classId:c.id,questions,answers,sem,adminUid:uid});
+    if(currentUser?.uid===uid&&panel.isConnected){
+      await showPage('registrations');
+      if(currentUser?.uid===uid&&currentPage==='registrations')portalNotice(result==='registered'?'Student registered successfully.':'Student added to the waitlist.','success');
+    }
+   }catch(e){if(panel.isConnected)status.textContent=e.message||'Registration could not be saved.';}finally{if(panel.isConnected)save.disabled=false;}
+  };
+ }catch(e){if(currentUser?.uid===uid&&currentPage==='registrations')portalNotice(e.message||'Unable to load registration.');}
+}
+async function commitManualRegistration({familyId,sid,classId,questions,answers,sem,adminUid}){
+ if(!portalIsAdmin()||currentUser?.uid!==adminUid||sem!==currentSemester())throw Error('Administrator access required.');
+ validateManualAnswers(questions,answers);
+ const fref=db.collection('families').doc(familyId),cref=db.collection('classes').doc(classId),studentId=familyId+'_'+sid,regId=familyId+'__'+sid+'__'+classId,rref=db.collection('registrations').doc(regId);
+ return db.runTransaction(async tx=>{
+  const [f,c,r,policy,agreement,waiver,privateSnap]=await Promise.all([tx.get(fref),tx.get(cref),tx.get(rref),tx.get(db.collection('settings').doc('policies')),tx.get(db.collection('agreements').doc(familyId+'_'+sem)),tx.get(db.collection('waivers').doc(familyId+'_'+sem)),tx.get(db.collection('studentPrivate').doc(studentId))]);
+  if(!f.exists||!isApproved(f.data())||!isFamilyEnabled(f.data()))throw Error('Family is not approved or enabled.');
+  const family=f.data(),student=(family.children||[]).find((ch,i)=>childId(ch,i)===sid);
+  if(!student)throw Error('Student no longer exists in this family.');
+  if(r.exists)throw Error('This student is already registered or waitlisted for this class.');
+  const age=manualStudentAge(student),cl=c.data()||{};
+  if(!c.exists||!manualClassEligible(cl,age,sem))throw Error('Class is inactive, outside the semester, or does not match the student’s age.');
+  if(questionSignature(cl.questions||[])!==questionSignature(questions))throw Error('Registration questions changed. Reopen the form.');
+  const p=policy.data()||{},a=agreement.data()||{},w=waiver.data()||{};
+  if(a.accepted!==true||a.policyVersion!==(p.codeVersion||'1'))throw Error('The family must sign the current Code of Conduct first.');
+  if(String(p.waiverText||'').trim()&&(w.accepted!==true||w.version!==(p.waiverVersion||'1')))throw Error('The family must sign the current liability waiver first.');
+  if(!portalIsAdmin()||currentUser?.uid!==adminUid)throw Error('Administrator access required.');
+  const status=manualEnrollmentStatus(cl),cost=charge({},cl);
+  tx.set(rref,{familyId,studentId,student:{childId:sid,firstName:student.firstName||'',lastName:student.lastName||'',age},studentInfo:registrationInfo(family,privateSnap.data()||{}),studentName:childLabel(student),studentAge:age,classId,className:cl.name||'Class',teacherUid:cl.teacherUid||null,status,answers,semester:sem,createdAt:SERVER_TIME(),...(Number.isSafeInteger(cost)&&cost>=0?{chargeCents:cost}:{})});
+  const key=status==='registered'?'enrolledCount':'waitlistCount';
+  tx.update(cref,{[key]:Number(cl[key]??0)+1,lastRegistrationId:regId});
+  return status;
+ });
+}
 
 </script></body></html>
