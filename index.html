@@ -2842,6 +2842,8 @@ async function classesPage(content) {
       <h2>${admin ? "Manage Classes" : family ? "Class Registration" : "My Classes"}</h2>
   `;
 
+  if (family && !admin) html += `<button onclick="openBatchRegistration()">Register for Multiple Classes</button>`;
+
   if (admin) html += `<button class="light" onclick="syncRosterData()">Refresh Existing Roster Data</button>` + classEditorForm(teacherOptions);
 
   [...snap.docs].sort((a,b)=>String(a.data().name||"").localeCompare(String(b.data().name||""),undefined,{sensitivity:"base",numeric:true})).forEach(doc => {
@@ -4794,5 +4796,148 @@ function portalFamilyName(f){return [f.parentLastName,f.parentFirstName,f.email]
 function portalTeacherName(t){return t.name||t.email||'';}
 function portalClassName(c){return c.name||c.className||'';}
 function portalStudentName(r){return r.studentName||'';}
+
+// Batch 7K: register multiple classes for one family student.
+function batchTimeSlot(value){
+ const raw=String(value||'').trim().toLowerCase().replace(/\./g,'');
+ if(!raw)return null;
+ const matches=[...raw.matchAll(/\b(1[0-2]|[1-9])(?::([0-5]\d))?\s*(am|pm)?\b/g)].filter(m=>m[2]||m[3]||matchesTimeRange(raw));
+ function matchesTimeRange(s){return /^\s*\d{1,2}\s*[-–—]\s*\d{1,2}\s*$/.test(s)||/\d\s*[-–—]\s*\d/.test(s);}
+ if(!matches.length||matches.length>2)return null;
+ // Co-op hours are 11 AM–4 PM; infer omitted meridiem only within these hours.
+ const mins=m=>{const h=Number(m[1]),mark=m[3]||(h===11?'am':h===12||h<=4?'pm':'');return mark?(h%12)*60+(mark==='pm'?720:0)+Number(m[2]||0):NaN;};
+ const start=mins(matches[0]),end=matches.length===2?mins(matches[1]):null;
+ if(!Number.isFinite(start)||end!==null&&(!Number.isFinite(end)||end<=start))return null;
+ const days=[...raw.matchAll(/\b(mon(?:day)?|tue(?:sday)?|wed(?:nesday)?|thu(?:rsday)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)s?\b/g)].map(m=>m[1].slice(0,3));
+ return {start,end,days:days.length?days:['thu']};
+}
+function batchTimeConflict(a,b){
+ const x=batchTimeSlot(a),y=batchTimeSlot(b);
+ if(!x||!y)return false;
+ if(!x.days.some(d=>y.days.includes(d)))return false;
+ return x.start===y.start||(x.end!==null&&y.end!==null&&x.start<y.end&&y.start<x.end)||(x.end!==null&&y.start>=x.start&&y.start<x.end)||(y.end!==null&&x.start>=y.start&&x.start<y.end);
+}
+function batchAwardAid(award,cl,remaining){
+ if(!award||![25,50,75].includes(award.percent)||!Number.isSafeInteger(remaining)||remaining<0||cl.wfAutoEnabled!==true||!Number.isSafeInteger(cl.wfTuitionCents)||cl.wfTuitionCents<=0)return 0;
+ return Math.min(remaining,Math.round(cl.wfTuitionCents*award.percent/100));
+}
+function batchRegistrationStudent(r,uid,sid){return r.studentId===uid+'_'+sid||r.student?.childId===sid||r.childId===sid;}
+async function openBatchRegistration(){
+ if(!portalIsFamily())return;
+ const uid=currentUser.uid,sem=currentSemester(),root=$('dashboardContent');
+ root.innerHTML='<div class="card" id="batchLoading"><h2>Register for Multiple Classes</h2><p>Loading your students and classes...</p><button class="light" onclick="showPage(\'classes\')">Back to Class Registration</button></div>';
+ const loading=$('batchLoading');
+ try{
+  const [f,cs,rs,settings,p,a,w,awards,wp]=await Promise.all([
+   db.collection('families').doc(uid).get(),db.collection('classes').get({source:'server'}),
+   db.collection('registrations').where('familyId','==',uid).get({source:'server'}),
+   db.collection('settings').doc('registration').get(),db.collection('settings').doc('policies').get(),
+   db.collection('agreements').doc(uid+'_'+sem).get(),db.collection('waivers').doc(uid+'_'+sem).get(),
+   db.collection('scholarshipAwards').where('familyId','==',uid).get(),wfPolicy()]);
+  const family=f.data()||{},policy=p.data()||{},agreement=a.data()||{},waiver=w.data()||{};
+  if(!loading.isConnected||currentUser?.uid!==uid||!portalIsFamily())return;
+  if(!f.exists||!isApproved(family)||!isFamilyEnabled(family))throw Error('Your family needs approved, enabled access.');
+  if(agreement.accepted!==true||agreement.policyVersion!==(policy.codeVersion||'1')||String(policy.waiverText||'').trim()&&(waiver.accepted!==true||waiver.version!==(policy.waiverVersion||'1'))){await showPage('conduct');portalNotice('Please sign the current family policies before registering.');return;}
+  const students=portalIndexedStudents(family.children||[]);
+  if(!students.length)throw Error('Add students to your Family Profile first.');
+  const signed=awards.docs.length?(await wfAgreementRef(uid,sem,wp.version).get()).data():null;
+  if(!loading.isConnected||currentUser?.uid!==uid||!portalIsFamily())return;
+  const classes=portalSortedDocs(cs.docs,portalClassName),classMap=new Map(classes.map(d=>[d.id,d.data()]));
+  const regs=rs.docs.map(d=>({...d.data(),_id:d.id})).filter(r=>!r.semester||r.semester===sem);
+  const open=!!portalRegistrationWindow(settings.data(),family);
+  root.innerHTML=`<div class="card" id="batchPanel"><button class="light" id="batchBack">← Back to Class Registration</button><h2>Register for Multiple Classes</h2><p>Choose one student, select their classes, answer the teachers' questions, and submit together.</p>${open?'':'<p class="notice">Registration is not currently open for your family. You may browse and plan classes, but cannot submit yet.</p>'}
+  <label for="batchStudent">Student</label><select id="batchStudent"><option value="">Choose a student</option>${students.map(({child,index})=>`<option value="${index}">${escapeHTML(childLabel(child))} (age ${escapeHTML(manualStudentAge(child))})</option>`).join('')}</select>
+  <div id="batchClasses"></div><div id="batchSummary" aria-live="polite"></div><p id="batchMessage" role="status"></p><button id="batchSubmit" disabled>Submit Selected Registrations</button><div id="batchResults" aria-live="polite"></div></div>`;
+  const panel=$('batchPanel'),picker=$('batchStudent'),save=$('batchSubmit'),msg=$('batchMessage');
+  let options=[],student=null,sid='',existing=[],busy=false,done=false;
+  $('batchBack').onclick=()=>showPage('classes');
+  const selected=()=>options.filter((o,i)=>$('batchPick'+i)?.checked);
+  function summary(){
+   const picks=selected();let conflicts=[],unknownTimes=0,tuition=0,unknownPrices=0,waiting=0,confirmed=0,aid=0;
+   const award=awards.docs.find(d=>d.id===sem+'__'+uid+'__'+sid)?.data();
+   let remaining=award?Math.max(0,award.limitCents-(award.usedCents??0)):0;
+   const scheduled=existing.filter(r=>r.status==='registered'||r.status==='waitlisted').map(r=>({name:r.className||classMap.get(r.classId)?.name||'Existing class',time:classMap.get(r.classId)?.classTime,status:r.status}));
+   picks.forEach(o=>{const cl=o.cl,name=cl.name||'Class',time=cl.classTime;
+    if(!batchTimeSlot(time))unknownTimes++;
+    for(const other of scheduled)if(batchTimeConflict(time,other.time))conflicts.push(name+' overlaps '+other.name+(other.status==='waitlisted'?' (waitlist)':''));
+    scheduled.push({name,time});
+    if(Number(cl.enrolledCount||0)>=Number(cl.capacity||0)){waiting++;return;}
+    confirmed++;
+    const cost=cl.wfAutoEnabled===true&&Number.isSafeInteger(cl.wfTuitionCents)&&cl.wfTuitionCents>0?cl.wfTuitionCents:charge({},cl);
+    if(cost===null)unknownPrices++;else tuition+=cost;
+    if(award&&signed?.accepted===true&&signed.version===wp.version){const x=batchAwardAid(award,cl,remaining);aid+=x;remaining-=x;}
+   });
+   const fee=confirmed&&!existing.some(r=>r.status==='registered')?2500:0;
+   $('batchSummary').innerHTML=picks.length?`<div class="item"><h3>Registration Summary</h3><p>${picks.length} selected · ${confirmed} likely confirmed · ${waiting} likely waitlisted</p><p>Estimated teacher tuition: <strong>${money(tuition)}</strong>${unknownPrices?' + '+unknownPrices+' price(s) to confirm':''}</p>${award?`<p>Estimated automatic Wildflower assistance: ${money(aid)}${signed?.accepted===true&&signed.version===wp.version?'':' (sign the Wildflower agreement first)'}. Other assistance may require administrator allocation.</p>`:''}<p>Additional co-op registration fee: ${money(fee)} (once per participating student; waitlists excluded)</p><p><strong>Estimated total: ${money(Math.max(0,tuition-aid)+fee)}${unknownPrices?' + unconfirmed prices':''}</strong></p><p class="small">Estimates only. Availability, tuition and award balances may change. Payments are separate and are not collected here.</p>${conflicts.length?`<p class="notice error">${escapeHTML(conflicts.join('; '))}. Deselect conflicting classes or contact leadership.</p>`:''}${unknownTimes||scheduled.some(x=>!batchTimeSlot(x.time))?'<p class="notice">Some class times could not be checked automatically. Review the semester schedule before submitting.</p>':''}</div>`:'';
+   save.disabled=busy||done||!open||!picks.length||!!conflicts.length;
+  }
+  picker.onchange=()=>{
+   options=[];student=null;sid='';existing=[];msg.textContent='';$('batchResults').innerHTML='';$('batchClasses').innerHTML='';
+   if(picker.value===''){summary();return;}
+   const index=Number(picker.value);student=family.children[index];if(!student){summary();return;}
+   sid=childId(student,index);existing=regs.filter(r=>batchRegistrationStudent(r,uid,sid));
+   options=classes.filter(d=>manualClassEligible(d.data(),manualStudentAge(student),sem)).map(d=>({id:d.id,cl:d.data(),existing:existing.find(r=>r.classId===d.id)||regs.find(r=>r._id===uid+'__'+sid+'__'+d.id)}));
+   $('batchClasses').innerHTML=options.length?options.map((o,i)=>{const cl=o.cl,full=Number(cl.enrolledCount||0)>=Number(cl.capacity||0),qs=cl.questions||[];return `<div class="item"><label style="display:flex;align-items:center;gap:.5rem"><input type="checkbox" style="width:auto" id="batchPick${i}" ${o.existing?'disabled':''}><strong>${escapeHTML(cl.name||'Class')}</strong></label>${classRegistrationOverview(cl)}<p class="small">${o.existing?'Already '+escapeHTML(o.existing.status||'recorded'):full?'Full — join waitlist':Math.max(0,Number(cl.capacity||0)-Number(cl.enrolledCount||0))+' seats remaining'}</p><details><summary>Class Details</summary>${classDetails(cl)}</details><div id="batchQuestions${i}" style="display:none">${qs.length?'<h4>Registration Questions</h4>'+qs.map((q,j)=>manualQuestionHtml(q,'b'+i+'-'+j)).join(''):''}</div></div>`;}).join(''):'<p>No active classes match this student’s age.</p>';
+   options.forEach((o,i)=>{$('batchPick'+i).onchange=()=>{$('batchQuestions'+i).style.display=$('batchPick'+i).checked?'':'none';summary();};});
+   summary();
+  };
+  save.onclick=async()=>{
+   if(busy||done||save.disabled||!student)return;
+   const jobs=[];
+   try{
+    options.forEach((o,i)=>{if(!$('batchPick'+i).checked)return;const questions=o.cl.questions||[],answers={};questions.forEach((q,j)=>{const key='b'+i+'-'+j;const answer=q.type==='checkbox'?[...panel.querySelectorAll('.manual-check-'+key+':checked')].map(e=>e.value):$('manualQ'+key)?.value??'';answers[q.id]={question:q.label,answer};});try{validateManualAnswers(questions,answers);}catch(e){throw Error((o.cl.name||'Class')+': '+e.message);}jobs.push({classId:o.id,name:o.cl.name||'Class',questions,answers});});
+    if(!jobs.length)return;
+   }catch(e){msg.textContent=e.message;return;}
+   busy=true;save.disabled=true;picker.disabled=true;$('batchBack').disabled=true;panel.querySelectorAll('#batchClasses input,#batchClasses select,#batchClasses textarea').forEach(e=>e.disabled=true);
+   const results=[];const awardDoc=awards.docs.find(d=>d.id===sem+'__'+uid+'__'+sid);
+   for(let i=0;i<jobs.length;i++){
+    const job=jobs[i];if(panel.isConnected)msg.textContent='Submitting '+(i+1)+' of '+jobs.length+'...';
+    if(!panel.isConnected||currentUser?.uid!==uid||!portalIsFamily())break;
+    try{const status=await commitBatchRegistration({...job,uid,sid,sem,awardDoc});results.push({name:job.name,status});}
+    catch(e){results.push({name:job.name,status:'not saved',error:e.message||'Could not register.'});}
+    if(panel.isConnected)$('batchResults').innerHTML=results.map(r=>`<p><strong>${escapeHTML(r.name)}:</strong> ${escapeHTML(r.status==='registered'?'Confirmed':r.status==='waitlisted'?'Waitlisted':'Not saved — '+r.error)}</p>`).join('');
+   }
+   busy=false;done=true;
+   if(panel.isConnected){msg.textContent=results.length===jobs.length?'Submission finished. Check each result below.':'Submission interrupted. Check My Registrations before trying again.';save.style.display='none';$('batchBack').disabled=false;$('batchResults').insertAdjacentHTML('beforeend',`<button id="batchAgain">Register Another Student or Class</button><button class="light" id="batchView">View My Registrations & Payments</button>`);$('batchAgain').onclick=openBatchRegistration;$('batchView').onclick=()=>showPage('registrations');}
+  };
+ }catch(e){if(loading.isConnected){loading.querySelector('p').textContent=e.message||'Unable to load registration.';}}
+}
+async function commitBatchRegistration({uid,sid,sem,classId,questions,answers,awardDoc}){
+ if(!portalIsFamily()||currentUser?.uid!==uid||sem!==currentSemester())throw Error('Family access required.');
+ validateManualAnswers(questions,answers);
+ const familyRef=db.collection('families').doc(uid),classRef=db.collection('classes').doc(classId),studentId=uid+'_'+sid,regId=uid+'__'+sid+'__'+classId,regRef=db.collection('registrations').doc(regId);
+ return db.runTransaction(async tx=>{
+  const [f,c,r,settings,a,p,w,priv]=await Promise.all([tx.get(familyRef),tx.get(classRef),tx.get(regRef),tx.get(db.collection('settings').doc('registration')),tx.get(db.collection('agreements').doc(uid+'_'+sem)),tx.get(db.collection('settings').doc('policies')),tx.get(db.collection('waivers').doc(uid+'_'+sem)),tx.get(db.collection('studentPrivate').doc(studentId))]);
+  const family=f.data()||{},cl=c.data()||{},policy=p.data()||{},agreement=a.data()||{},waiver=w.data()||{};
+  if(!f.exists||!isApproved(family)||!isFamilyEnabled(family))throw Error('Family is not approved or enabled.');
+  const student=(family.children||[]).find((ch,i)=>childId(ch,i)===sid);
+  if(!student)throw Error('Student no longer exists in this family.');
+  if(!priv.exists)throw Error('Complete the student’s Family Profile first.');
+  const age=manualStudentAge(student);
+  if(r.exists)throw Error('Already registered or waitlisted for this class.');
+  if(!c.exists||!manualClassEligible(cl,age,sem))throw Error('Class is inactive or no longer matches this student’s age.');
+  if(questionSignature(cl.questions||[])!==questionSignature(questions))throw Error('Registration questions changed. Reopen the form.');
+  if(agreement.accepted!==true||agreement.policyVersion!==(policy.codeVersion||'1'))throw Error('Sign the current Family Code of Conduct first.');
+  if(String(policy.waiverText||'').trim()&&(waiver.accepted!==true||waiver.version!==(policy.waiverVersion||'1')))throw Error('Sign the current liability waiver first.');
+  if(!portalRegistrationWindow(settings.data(),family))throw Error('Registration is not currently open for your family.');
+  const count=Number(cl.enrolledCount||0),capacity=Number(cl.capacity||0),waiting=Number(cl.waitlistCount||0);
+  if(![count,capacity,waiting].every(Number.isSafeInteger)||count<0||capacity<0||waiting<0)throw Error('Class capacity needs administrator review.');
+  const status=count<capacity?'registered':'waitlisted';let wfFields={};
+  if(status==='registered'&&sem==='2027-spring'&&cl.wfAutoEnabled===true&&Number.isSafeInteger(cl.wfTuitionCents)&&cl.wfTuitionCents>0&&awardDoc){
+   const [awardSnap,wp]=await Promise.all([tx.get(awardDoc.ref),tx.get(db.collection('settings').doc('wildflowerAgreement'))]);
+   const version=wp.exists?wp.data().version:'1',signed=await tx.get(wfAgreementRef(uid,sem,version));
+   if(awardSnap.exists&&signed.exists&&signed.data().accepted===true&&signed.data().version===version){
+    const award=awardSnap.data(),used=award.usedCents??0;
+    if(![25,50,75].includes(award.percent)||!Number.isSafeInteger(award.limitCents)||!Number.isSafeInteger(used)||used<0||used>award.limitCents)throw Error('Scholarship balance requires administrator review.');
+    const aid=batchAwardAid(award,cl,award.limitCents-used);
+    if(aid>0){wfFields={chargeCents:cl.wfTuitionCents,assistanceCents:aid,wildflowerCents:aid};tx.update(awardDoc.ref,{usedCents:used+aid,lastRegistrationId:regId,updatedAt:SERVER_TIME()});}
+   }
+  }
+  if(!portalIsFamily()||currentUser?.uid!==uid)throw Error('Family access changed.');
+  tx.set(regRef,{...wfFields,familyId:uid,studentId,student:{childId:sid,firstName:student.firstName||'',lastName:student.lastName||'',age},studentInfo:registrationInfo(family,priv.data()),studentName:childLabel(student),studentAge:age,classId,className:cl.name,teacherUid:cl.teacherUid||null,status,answers,semester:sem,createdAt:SERVER_TIME()});
+  const key=status==='registered'?'enrolledCount':'waitlistCount';tx.update(classRef,{[key]:(status==='registered'?count:waiting)+1,lastRegistrationId:regId});
+  return status;
+ });
+}
 
 </script></body></html>
