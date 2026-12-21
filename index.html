@@ -3372,7 +3372,7 @@ async function registerForClass(classId, resumeSid='') {
     document.getElementById("dashboardContent").innerHTML = `
       <div class="card">
         <button type="button" class="light" onclick="showPage('classes')">← Back to Class Registration</button>
-        <h2>Register for ${escapeHTML(cl.name)}</h2>
+        <h2>Register for ${escapeHTML(cl.name)}</h2><p class="small">Portal update 7M</p>
         ${classFieldTripInfo(cl)}
 
         <div id="singleProfileGate"></div>
@@ -3436,8 +3436,8 @@ async function submitInlineRegistration(classId) {
     const familyRef = db.collection("families").doc(currentUser.uid);
     const classRef = db.collection("classes").doc(classId);
 
-    const familySnap = await familyRef.get();
-    const classSnap = await classRef.get({source:"server"});
+    const familySnap = await registrationDebugRead("Family profile",()=>familyRef.get());
+    const classSnap = await registrationDebugRead("Class record",()=>classRef.get({source:"server"}));
 
     if (!familySnap.exists || !classSnap.exists) {
       throw Error("Family or class could not be found.");
@@ -3512,9 +3512,9 @@ async function submitInlineRegistration(classId) {
     const privateRef = db.collection("studentPrivate").doc(studentId);
 
     const awardId=sem+'__'+currentUser.uid+'__'+sid;
-    const awardQuery=await db.collection('scholarshipAwards').where('familyId','==',currentUser.uid).get();
+    const awardQuery=await registrationDebugRead('Wildflower awards',()=>db.collection('scholarshipAwards').where('familyId','==',currentUser.uid).get());
     const awardDoc=awardQuery.docs.find(d=>d.id===awardId);
-    await db.runTransaction(async tx => {
+    await registrationDebugTransaction("Individual",async tx => {
       const [f, c, r, settings, agreement, policy, privateSnap] = await Promise.all([
         tx.get(familyRef),
         tx.get(classRef),
@@ -4871,7 +4871,7 @@ async function openBatchRegistration(resumeSid=''){
   const classes=portalSortedDocs(cs.docs,portalClassName),classMap=new Map(classes.map(d=>[d.id,d.data()]));
   const regs=rs.docs.map(d=>({...d.data(),_id:d.id})).filter(r=>!r.semester||r.semester===sem);
   const open=!!portalRegistrationWindow(settings.data(),family);
-  root.innerHTML=`<div class="card" id="batchPanel"><button class="light" id="batchBack">← Back to Class Registration</button><h2>Register for Multiple Classes</h2><p>Choose one student, select their classes, answer the teachers' questions, and submit together.</p>${open?'':'<p class="notice">Registration is not currently open for your family. You may browse and plan classes, but cannot submit yet.</p>'}
+  root.innerHTML=`<div class="card" id="batchPanel"><button class="light" id="batchBack">← Back to Class Registration</button><h2>Register for Multiple Classes</h2><p class="small">Portal update 7M</p><p>Choose one student, select their classes, answer the teachers' questions, and submit together.</p>${open?'':'<p class="notice">Registration is not currently open for your family. You may browse and plan classes, but cannot submit yet.</p>'}
   <label for="batchStudent">Student</label><select id="batchStudent"><option value="">Choose a student</option>${students.map(({child,index})=>`<option value="${index}">${escapeHTML(childLabel(child))} (age ${escapeHTML(manualStudentAge(child))})${checks.get(childId(child,index)).length?' — profile incomplete':''}</option>`).join('')}</select>
   <div id="batchClasses"></div><div id="batchSummary" aria-live="polite"></div><p id="batchMessage" role="status"></p><button id="batchSubmit" disabled>Submit Selected Registrations</button><div id="batchResults" aria-live="polite"></div></div>`;
   const panel=$('batchPanel'),picker=$('batchStudent'),save=$('batchSubmit'),msg=$('batchMessage');
@@ -4938,7 +4938,7 @@ async function commitBatchRegistration({uid,sid,sem,classId,questions,answers,aw
  if(!portalIsFamily()||currentUser?.uid!==uid||sem!==currentSemester())throw Error('Family access required.');
  validateManualAnswers(questions,answers);
  const familyRef=db.collection('families').doc(uid),classRef=db.collection('classes').doc(classId),studentId=uid+'_'+sid,regId=uid+'__'+sid+'__'+classId,regRef=db.collection('registrations').doc(regId);
- return db.runTransaction(async tx=>{
+ return registrationDebugTransaction("Multiple classes",async tx=>{
   const [f,c,r,settings,a,p,w,priv]=await Promise.all([tx.get(familyRef),tx.get(classRef),tx.get(regRef),tx.get(db.collection('settings').doc('registration')),tx.get(db.collection('agreements').doc(uid+'_'+sem)),tx.get(db.collection('settings').doc('policies')),tx.get(db.collection('waivers').doc(uid+'_'+sem)),tx.get(db.collection('studentPrivate').doc(studentId))]);
   const family=f.data()||{},cl=c.data()||{},policy=p.data()||{},agreement=a.data()||{},waiver=w.data()||{};
   if(!f.exists||!isApproved(family)||!isFamilyEnabled(family))throw Error('Family is not approved or enabled.');
@@ -5019,6 +5019,55 @@ async function openRegistrationProfile(sid,resume){
   btn.onclick=async()=>{btn.disabled=true;try{await saveStudentDetails(idx,async id=>{if(currentUser?.uid===uid&&portalIsFamily()){currentPage='classes';await resume(id);}},sid);}catch(e){portalNotice(e.message||'Unable to save student profile.');}finally{if(btn.isConnected)btn.disabled=false;}};
   panel.scrollIntoView({block:'start'});
  }catch(e){portalNotice(e.message||'Unable to open the student profile.');}
+}
+
+// Batch 7M: diagnostics only. Never separate atomic registration writes or expose student information.
+function registrationDebugPermission(e){
+ return e?.code==='permission-denied'||e?.code==='firestore/permission-denied'||/missing or insufficient permissions/i.test(String(e?.message||''));
+}
+function registrationDebugLabel(ref){
+ const path=String(ref?.path||''),parts=path.split('/');
+ const labels={families:'Family profile',classes:'Class record',registrations:'Existing registration',agreements:'Code of Conduct agreement',waivers:'Liability waiver',studentPrivate:'Student profile',scholarshipAwards:'Wildflower award',scholarshipAgreements:'Wildflower agreement'};
+ if(parts[0]==='settings')return ({registration:'Registration settings',policies:'Family policies',wildflowerAgreement:'Wildflower policy'})[parts[1]]||'Portal settings';
+ return labels[parts[0]]||'Registration document';
+}
+async function registrationDebugAdmin(uid){
+ try{const snap=await db.collection('admins').doc(uid).get({source:'server'});return snap.exists&&snap.data()?.active===true?'yes':'no';}
+ catch(e){return 'could not check';}
+}
+async function registrationDebugRead(label,read){
+ try{return await read();}catch(e){
+  if(!registrationDebugPermission(e))throw e;
+  const issue=Error('7M diagnostic — read denied: '+label+'.');
+  issue.code=e.code;issue.registrationDiagnostic=true;throw issue;
+ }
+}
+async function registrationDebugTransaction(mode,callback){
+ const uid=currentUser?.uid;
+ let phase='before transaction callback',writes=[],status='',countInfo='';
+ try{
+  return await db.runTransaction(async tx=>{
+   phase='transaction reads';writes=[];status='';countInfo='';
+   const wrapped={
+    get:ref=>registrationDebugRead(registrationDebugLabel(ref),()=>tx.get(ref)),
+    set:(ref,data,...args)=>{writes.push(registrationDebugLabel(ref));if(String(ref.path).startsWith('registrations/'))status=data.status||'';return tx.set(ref,data,...args);},
+    update:(ref,data,...args)=>{writes.push(registrationDebugLabel(ref));if(String(ref.path).startsWith('classes/')){const key='enrolledCount' in data?'enrolledCount':'waitlistCount' in data?'waitlistCount':'';if(key)countInfo=key+' '+data[key];}return tx.update(ref,data,...args);}
+   };
+   const result=await callback(wrapped);
+   phase='atomic commit';
+   return result;
+  });
+ }catch(e){
+  if(e?.registrationDiagnostic){
+   const admin=uid&&currentUser?.uid===uid?await registrationDebugAdmin(uid):'could not check';
+   throw Error(e.message+' Mode: '+mode+'. Admin access: '+admin+'.');
+  }
+  if(!registrationDebugPermission(e))throw e;
+  const admin=uid&&currentUser?.uid===uid?await registrationDebugAdmin(uid):'could not check';
+  const attempted=writes.map(x=>x==='Existing registration'?'Registration record':x).join(' + ');
+  const detail=phase==='atomic commit'?'atomic save denied ('+(attempted||'registration transaction')+'). No individual write can be identified by the client.':'denied during '+phase+'.';
+  throw Error('7M diagnostic — '+detail+' Mode: '+mode+'. Admin access: '+admin+'.'+(status?' Intended status: '+status+'.':'')+(countInfo?' Intended count: '+countInfo+'.':''));
+ }
 }
 
 </script></body></html>
