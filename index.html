@@ -2619,13 +2619,15 @@ async function studentsPage(content) {
   let html = `<div class="card"><h2>My Students</h2></div>`;
   portalIndexedStudents(kids).forEach(({child,index:i}) => {
     const info = privateInfo[i] || {};
+    const missing=registrationProfileMissing(child,info);
     const age = child.dateOfBirth
       ? ageFromDob(child.dateOfBirth)
       : child.age;
 
     html += `
       <details class="card" id="student-panel-${i}">
-        <summary style="cursor:pointer;font-weight:bold">${escapeHTML(childLabel(child))} · Age ${escapeHTML(age ?? "Not entered")}</summary>
+        <summary style="cursor:pointer;font-weight:bold">${escapeHTML(childLabel(child))} · Age ${escapeHTML(age ?? "Not entered")} · ${missing.length?'Profile incomplete':'Profile complete'}</summary>
+        ${missing.length?'<p class="notice">Complete before class registration: '+escapeHTML(missing.join(', '))+'.</p>':''}
         <p>
           Date of birth: ${escapeHTML(child.dateOfBirth || "Not entered")}
           · Age: ${escapeHTML(age ?? "Not entered")}
@@ -2636,27 +2638,28 @@ async function studentsPage(content) {
           <button onclick="document.getElementById('student-view-${i}').hidden=true;document.getElementById('student-edit-${i}').hidden=false">Edit</button>
         </div>
         <div id="student-edit-${i}" hidden>
-        <label>Media release permission</label>
+        <p class="small">Complete the choices and health information below before registering. For injuries or allergies that do not apply, enter None. Learning accommodations and other comments are optional.</p>
+        <label>Media release permission (required)</label>
         <select id="media-${i}">
           <option value="unset" ${info.mediaRelease == null ? "selected" : ""}>Choose</option>
           <option value="yes" ${info.mediaRelease === true ? "selected" : ""}>Yes</option>
           <option value="no" ${info.mediaRelease === false ? "selected" : ""}>No</option>
         </select>
 
-        <label>Interested in performing in the semester finale?</label>
+        <label>Interested in performing in the semester finale? (required)</label>
         <select id="finale-${i}">
           <option value="unset" ${info.finaleInterest == null ? "selected" : ""}>Choose</option>
           <option value="yes" ${info.finaleInterest === true ? "selected" : ""}>Yes</option>
           <option value="no" ${info.finaleInterest === false ? "selected" : ""}>No</option>
         </select>
 
-        <label>Injuries or physical limitations teachers should know about</label>
+        <label>Injuries or physical limitations teachers should know about (required; enter None if not applicable)</label>
         <textarea id="injuries-${i}">${escapeHTML(info.injuries || "")}</textarea>
 
-        <label>Allergies and relevant details</label>
+        <label>Allergies and relevant details (required; enter None if not applicable)</label>
         <textarea id="allergies-${i}">${escapeHTML(info.allergies || "")}</textarea>
 
-        <label>EpiPen needed?</label>
+        <label>EpiPen needed? (required)</label>
         <select id="epipen-${i}">
           <option value="">Not specified</option>
           <option value="yes" ${info.epipen === "yes" ? "selected" : ""}>Yes</option>
@@ -2670,7 +2673,7 @@ async function studentsPage(content) {
         <label>Anything the student is especially looking forward to?</label>
         <textarea id="looking-${i}">${escapeHTML(info.lookingForward || "")}</textarea>
 
-        <button onclick="saveStudentDetails(${i})">Save Student Information</button>
+        <button id="save-student-${i}" onclick="saveStudentDetails(${i})">Save Student Information</button>
         <button class="light" onclick="editMyChild(${i})">Edit Name / Birth Date</button>
         <button class="danger" onclick="confirmDeleteStudent('${currentUser.uid}',${i},'')">Delete Student</button>
         <button class="light" onclick="showPage('profile')">Cancel</button>
@@ -2731,10 +2734,11 @@ async function addMyChildWithDob() {
       updatedAt: SERVER_TIME()
     });
 
-  showPage("profile");
+  await showPage("profile");
+  const panel=$('student-panel-'+(kids.length-1));if(panel){panel.open=true;$('student-view-'+(kids.length-1)).hidden=true;$('student-edit-'+(kids.length-1)).hidden=false;}
 }
 
-async function saveStudentDetails(i) {
+async function saveStudentDetails(i, resume=null, expectedSid=null) {
   if (!portalRequireRole("family")) return;
 
   const familyRef = db.collection("families").doc(currentUser.uid);
@@ -2748,6 +2752,7 @@ async function saveStudentDetails(i) {
   if (!child) throw new Error("Student not found.");
 
   const sid = childId(child, i);
+  if(expectedSid!==null&&sid!==expectedSid)throw Error('Student list changed. Reopen the student profile.');
 
   const media = document.getElementById(`media-${i}`).value;
   const finale = document.getElementById(`finale-${i}`).value;
@@ -2765,10 +2770,15 @@ async function saveStudentDetails(i) {
     updatedAt: SERVER_TIME()
   };
 
+  if(resume){
+    const missing=registrationProfileMissing(child,info);
+    if(missing.length)throw Error('Complete: '+missing.join(', ')+'.');
+  }
   await db.collection("studentPrivate")
     .doc(`${currentUser.uid}_${sid}`)
     .set(info, { merge: true });
 
+  if(resume){await resume(sid);return;}
   await showPage("profile");
   const panel = document.getElementById(`student-panel-${i}`); if(panel) panel.open=true;
   portalNotice("Student information saved.", "success");
@@ -3231,7 +3241,7 @@ async function saveQuestionEditor(id) {
 /* ===== REGISTRATION ===== */
 
 function questionSignature(qs){return JSON.stringify(qs.map(q=>[q.id,q.label,q.type,q.options||[],!!q.required]));}
-async function registerForClass(classId) {
+async function registerForClass(classId, resumeSid='') {
   try {
     if (!portalRequireRole("family")) return;
 
@@ -3281,9 +3291,9 @@ async function registerForClass(classId) {
     if(policySnap.data()?.waiverText?.trim()) { const w=(await db.collection('waivers').doc(currentUser.uid+'_'+sem).get()).data(); if(!w?.accepted||w.version!==(policySnap.data().waiverVersion||'1')) {portalNotice('Please sign the family liability waiver before registering.');showPage('conduct');return;} }
     const kids = family.children || [];
 
-    if (!kids.length) throw Error("Add students to your family profile first.");
+    if (!kids.length) {showRegistrationProfilePrompt();return;}
 
-    const eligible = kids.map((child, i) => ({
+    const ageEligible = kids.map((child, i) => ({
       child,
       i,
       age: child.dateOfBirth ? ageFromDob(child.dateOfBirth) : child.age
@@ -3293,8 +3303,18 @@ async function registerForClass(classId) {
       x.age <= Number(cl.maxAge)
     );
 
-    if (!eligible.length) {
+    if (!ageEligible.length) {
       throw Error("None of the students in your family meet this class age range.");
+    }
+    const uid=currentUser.uid;
+    const checks=await registrationProfileChecks(uid,kids);
+    if(currentUser?.uid!==uid||!portalIsFamily()||currentPage!=='classes')return;
+    const eligible=ageEligible.filter(x=>!checks.get(childId(x.child,x.i)).length);
+    const incomplete=ageEligible.filter(x=>checks.get(childId(x.child,x.i)).length);
+    if(!eligible.length){
+      setContent('<div class="card"><button class="light" onclick="showPage(\'classes\')">← Back to Class Registration</button><h2>Complete Student Information First</h2><p>Before registering for '+escapeHTML(cl.name)+', complete the student profile below.</p><div id="singleProfileGate"></div></div>');
+      renderProfileGate($('singleProfileGate'),incomplete,checks,sid=>registerForClass(classId,sid));
+      return;
     }
 
     const questions = cl.questions || [];
@@ -3355,10 +3375,11 @@ async function registerForClass(classId) {
         <h2>Register for ${escapeHTML(cl.name)}</h2>
         ${classFieldTripInfo(cl)}
 
+        <div id="singleProfileGate"></div>
         <label>Choose student</label>
         <select id="registerStudent">
           ${[...eligible].sort((a,b)=>portalCompare(childLabel(a.child),childLabel(b.child))).map(x => `
-            <option value="${x.i}">
+            <option value="${x.i}" data-child-id="${escapeHTML(childId(x.child,x.i))}" ${childId(x.child,x.i)===resumeSid?'selected':''}>
               ${escapeHTML(childLabel(x.child))} — Age ${escapeHTML(x.age)}
             </option>
           `).join("")}
@@ -3374,6 +3395,7 @@ async function registerForClass(classId) {
       </div>
     `;
 
+    renderProfileGate($('singleProfileGate'),incomplete,checks,sid=>registerForClass(classId,sid));
     window._registrationQuestions = questions;
     const preview = document.getElementById('wfRegistrationPreview');
     const picker = document.getElementById('registerStudent');
@@ -3430,7 +3452,8 @@ async function submitInlineRegistration(classId) {
       throw Error("Your family account is currently disabled.");
     }
 
-    const i = Number(document.getElementById("registerStudent").value);
+    const selectedSid=$("registerStudent").selectedOptions[0]?.dataset.childId;
+    const i=(family.children||[]).findIndex((ch,index)=>childId(ch,index)===selectedSid);
     const student = (family.children || [])[i];
 
     if (!student) throw Error("Choose a student.");
@@ -3507,6 +3530,8 @@ async function submitInlineRegistration(classId) {
 
       if(c.exists && questionSignature(c.data().questions||[])!==questionSignature(questions)) throw Error("Registration questions changed. Return to Class Registration and reopen this class.");
       const freshFamily = f.data();
+      const freshStudent=(freshFamily.children||[]).find((ch,index)=>childId(ch,index)===sid);
+      ensureRegistrationProfile(freshStudent,privateSnap);
 
       if (
         typeof isFamilyEnabled === "function" &&
@@ -4822,7 +4847,7 @@ function batchAwardAid(award,cl,remaining){
  return Math.min(remaining,Math.round(cl.wfTuitionCents*award.percent/100));
 }
 function batchRegistrationStudent(r,uid,sid){return r.studentId===uid+'_'+sid||r.student?.childId===sid||r.childId===sid;}
-async function openBatchRegistration(){
+async function openBatchRegistration(resumeSid=''){
  if(!portalIsFamily())return;
  const uid=currentUser.uid,sem=currentSemester(),root=$('dashboardContent');
  root.innerHTML='<div class="card" id="batchLoading"><h2>Register for Multiple Classes</h2><p>Loading your students and classes...</p><button class="light" onclick="showPage(\'classes\')">Back to Class Registration</button></div>';
@@ -4839,14 +4864,15 @@ async function openBatchRegistration(){
   if(!f.exists||!isApproved(family)||!isFamilyEnabled(family))throw Error('Your family needs approved, enabled access.');
   if(agreement.accepted!==true||agreement.policyVersion!==(policy.codeVersion||'1')||String(policy.waiverText||'').trim()&&(waiver.accepted!==true||waiver.version!==(policy.waiverVersion||'1'))){await showPage('conduct');portalNotice('Please sign the current family policies before registering.');return;}
   const students=portalIndexedStudents(family.children||[]);
-  if(!students.length)throw Error('Add students to your Family Profile first.');
+  if(!students.length){showRegistrationProfilePrompt();return;}
+  const checks=await registrationProfileChecks(uid,family.children||[]);
   const signed=awards.docs.length?(await wfAgreementRef(uid,sem,wp.version).get()).data():null;
   if(!loading.isConnected||currentUser?.uid!==uid||!portalIsFamily())return;
   const classes=portalSortedDocs(cs.docs,portalClassName),classMap=new Map(classes.map(d=>[d.id,d.data()]));
   const regs=rs.docs.map(d=>({...d.data(),_id:d.id})).filter(r=>!r.semester||r.semester===sem);
   const open=!!portalRegistrationWindow(settings.data(),family);
   root.innerHTML=`<div class="card" id="batchPanel"><button class="light" id="batchBack">← Back to Class Registration</button><h2>Register for Multiple Classes</h2><p>Choose one student, select their classes, answer the teachers' questions, and submit together.</p>${open?'':'<p class="notice">Registration is not currently open for your family. You may browse and plan classes, but cannot submit yet.</p>'}
-  <label for="batchStudent">Student</label><select id="batchStudent"><option value="">Choose a student</option>${students.map(({child,index})=>`<option value="${index}">${escapeHTML(childLabel(child))} (age ${escapeHTML(manualStudentAge(child))})</option>`).join('')}</select>
+  <label for="batchStudent">Student</label><select id="batchStudent"><option value="">Choose a student</option>${students.map(({child,index})=>`<option value="${index}">${escapeHTML(childLabel(child))} (age ${escapeHTML(manualStudentAge(child))})${checks.get(childId(child,index)).length?' — profile incomplete':''}</option>`).join('')}</select>
   <div id="batchClasses"></div><div id="batchSummary" aria-live="polite"></div><p id="batchMessage" role="status"></p><button id="batchSubmit" disabled>Submit Selected Registrations</button><div id="batchResults" aria-live="polite"></div></div>`;
   const panel=$('batchPanel'),picker=$('batchStudent'),save=$('batchSubmit'),msg=$('batchMessage');
   let options=[],student=null,sid='',existing=[],busy=false,done=false;
@@ -4875,12 +4901,18 @@ async function openBatchRegistration(){
    options=[];student=null;sid='';existing=[];msg.textContent='';$('batchResults').innerHTML='';$('batchClasses').innerHTML='';
    if(picker.value===''){summary();return;}
    const index=Number(picker.value);student=family.children[index];if(!student){summary();return;}
-   sid=childId(student,index);existing=regs.filter(r=>batchRegistrationStudent(r,uid,sid));
+   sid=childId(student,index);
+   if(checks.get(sid).length){
+    renderProfileGate($('batchClasses'),[{child:student,i:index}],checks,id=>openBatchRegistration(id));
+    summary();return;
+   }
+   existing=regs.filter(r=>batchRegistrationStudent(r,uid,sid));
    options=classes.filter(d=>manualClassEligible(d.data(),manualStudentAge(student),sem)).map(d=>({id:d.id,cl:d.data(),existing:existing.find(r=>r.classId===d.id)||regs.find(r=>r._id===uid+'__'+sid+'__'+d.id)}));
    $('batchClasses').innerHTML=options.length?options.map((o,i)=>{const cl=o.cl,full=Number(cl.enrolledCount||0)>=Number(cl.capacity||0),qs=cl.questions||[];return `<div class="item"><label style="display:flex;align-items:center;gap:.5rem"><input type="checkbox" style="width:auto" id="batchPick${i}" ${o.existing?'disabled':''}><strong>${escapeHTML(cl.name||'Class')}</strong></label>${classRegistrationOverview(cl)}<p class="small">${o.existing?'Already '+escapeHTML(o.existing.status||'recorded'):full?'Full — join waitlist':Math.max(0,Number(cl.capacity||0)-Number(cl.enrolledCount||0))+' seats remaining'}</p><details><summary>Class Details</summary>${classDetails(cl)}</details><div id="batchQuestions${i}" style="display:none">${qs.length?'<h4>Registration Questions</h4>'+qs.map((q,j)=>manualQuestionHtml(q,'b'+i+'-'+j)).join(''):''}</div></div>`;}).join(''):'<p>No active classes match this student’s age.</p>';
    options.forEach((o,i)=>{$('batchPick'+i).onchange=()=>{$('batchQuestions'+i).style.display=$('batchPick'+i).checked?'':'none';summary();};});
    summary();
   };
+  if(typeof resumeSid==='string'&&resumeSid){const match=students.find(({child,index})=>childId(child,index)===resumeSid);if(match){picker.value=String(match.index);picker.onchange();}}
   save.onclick=async()=>{
    if(busy||done||save.disabled||!student)return;
    const jobs=[];
@@ -4912,7 +4944,7 @@ async function commitBatchRegistration({uid,sid,sem,classId,questions,answers,aw
   if(!f.exists||!isApproved(family)||!isFamilyEnabled(family))throw Error('Family is not approved or enabled.');
   const student=(family.children||[]).find((ch,i)=>childId(ch,i)===sid);
   if(!student)throw Error('Student no longer exists in this family.');
-  if(!priv.exists)throw Error('Complete the student’s Family Profile first.');
+  ensureRegistrationProfile(student,priv);
   const age=manualStudentAge(student);
   if(r.exists)throw Error('Already registered or waitlisted for this class.');
   if(!c.exists||!manualClassEligible(cl,age,sem))throw Error('Class is inactive or no longer matches this student’s age.');
@@ -4938,6 +4970,55 @@ async function commitBatchRegistration({uid,sid,sem,classId,questions,answers,aw
   const key=status==='registered'?'enrolledCount':'waitlistCount';tx.update(classRef,{[key]:(status==='registered'?count:waiting)+1,lastRegistrationId:regId});
   return status;
  });
+}
+
+// Batch 7L: require a completed student profile before displaying registration questions.
+function registrationProfileMissing(child,info){
+ const missing=[];
+ if(!child||!String(child.firstName||'').trim()||!String(child.lastName||'').trim())missing.push('student name');
+ const age=child?.dateOfBirth?ageFromDob(child.dateOfBirth):NaN;
+ if(!Number.isInteger(age)||age<0||age>25)missing.push('date of birth');
+ if(typeof info?.mediaRelease!=='boolean')missing.push('media release choice');
+ if(typeof info?.finaleInterest!=='boolean')missing.push('finale participation choice');
+ if(!String(info?.injuries||'').trim())missing.push('injuries or physical limitations');
+ if(!String(info?.allergies||'').trim())missing.push('allergies');
+ if(!['yes','no','na'].includes(info?.epipen))missing.push('EpiPen choice');
+ return missing;
+}
+function ensureRegistrationProfile(child,snap){
+ const missing=registrationProfileMissing(child,snap?.exists?snap.data():null);
+ if(!snap?.exists||missing.length)throw Error('Complete the student profile before registering: '+(missing.join(', ')||'save student information')+'.');
+}
+async function registrationProfileChecks(uid,kids){
+ const rows=await Promise.all(kids.map(async (child,i)=>{
+  const sid=childId(child,i),snap=await db.collection('studentPrivate').doc(uid+'_'+sid).get({source:'server'});
+  return [sid,registrationProfileMissing(child,snap.exists?snap.data():null)];
+ }));
+ return new Map(rows);
+}
+function showRegistrationProfilePrompt(){
+ setContent('<div class="card"><h2>Add a Student First</h2><p>Before selecting classes, add your student and complete their information under Family Profile &amp; Students.</p><button onclick="showPage(\'profile\')">Go to Family Profile &amp; Students</button><button class="light" onclick="showPage(\'classes\')">Back to Class Registration</button></div>');
+}
+function renderProfileGate(container,students,checks,resume){
+ if(!container||!students.length)return;
+ container.innerHTML='<div class="notice"><strong>Complete student profiles before registering</strong><p>Students listed here need additional information. Save their profile first, then continue selecting classes.</p>'+students.map(({child,i},n)=>'<p><strong>'+escapeHTML(childLabel(child))+'</strong>: '+escapeHTML(checks.get(childId(child,i)).join(', '))+'</p><button class="light" data-profile-index="'+n+'">Complete '+escapeHTML(childLabel(child))+'’s Profile</button>').join('')+'</div>';
+ container.querySelectorAll('[data-profile-index]').forEach(btn=>{btn.onclick=()=>{const {child,i}=students[Number(btn.dataset.profileIndex)];openRegistrationProfile(childId(child,i),resume);};});
+}
+async function openRegistrationProfile(sid,resume){
+ if(!portalIsFamily())return;
+ const uid=currentUser.uid;
+ try{
+  await showPage('profile');
+  const f=await db.collection('families').doc(uid).get({source:'server'});
+  if(currentPage!=='profile'||currentUser?.uid!==uid||!portalIsFamily())return;
+  const idx=(f.data()?.children||[]).findIndex((child,i)=>childId(child,i)===sid);
+  const panel=$('student-panel-'+idx),btn=$('save-student-'+idx);
+  if(idx<0||!panel||!btn)return;
+  panel.open=true;$('student-view-'+idx).hidden=true;$('student-edit-'+idx).hidden=false;
+  btn.textContent='Save & Continue Registration';
+  btn.onclick=async()=>{btn.disabled=true;try{await saveStudentDetails(idx,async id=>{if(currentUser?.uid===uid&&portalIsFamily()){currentPage='classes';await resume(id);}},sid);}catch(e){portalNotice(e.message||'Unable to save student profile.');}finally{if(btn.isConnected)btn.disabled=false;}};
+  panel.scrollIntoView({block:'start'});
+ }catch(e){portalNotice(e.message||'Unable to open the student profile.');}
 }
 
 </script></body></html>
