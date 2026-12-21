@@ -3632,11 +3632,11 @@ async function conductPage(content) {
           <input id="conductName">
 
           <label>
-            <input type="checkbox" id="conductAgree" class="inline" style="width:auto">
+            <input type="checkbox" id="conductAgree" data-version="${escapeHTML(p.codeVersion || "1")}" class="inline" style="width:auto">
             I have read and agree to the Family Code of Conduct for this semester.
           </label>
 
-          <button onclick="signConduct()">Sign Code of Conduct</button>
+          <button id="conductSign" onclick="signConduct()">Sign Code of Conduct</button>
         `}
     </div>
   `;
@@ -3644,31 +3644,20 @@ async function conductPage(content) {
 
 async function signConduct() {
   if (!portalRequireRole("family")) return;
-
-  const name = document.getElementById("conductName").value.trim();
-
-  if (!name || !document.getElementById("conductAgree").checked) {
-    portalNotice("Enter your name and check the agreement box.");
-    return;
-  }
-
-  const policy = await db.collection("settings").doc("policies").get();
-  const version = policy.exists ? policy.data().codeVersion || "1" : "1";
-  const sem = currentSemester();
-
-  await db.collection("agreements")
-    .doc(`${currentUser.uid}_${sem}`)
-    .set({
-      familyId: currentUser.uid,
-      semester: sem,
-      parentName: name,
-      accepted: true,
-      signedAt: SERVER_TIME(),
-      policyVersion: version
-    }, { merge: true });
-
-  portalNotice("Family Code of Conduct signed.", "success");
-  showPage("classes");
+  const name = $("conductName").value.trim();
+  if (!name || !$("conductAgree").checked) return portalNotice("Enter your name and check the agreement box.");
+  const button = $("conductSign");
+  if (button?.disabled) return;
+  if (button) button.disabled = true;
+  try {
+    const policy = await db.collection("settings").doc("policies").get({source:"server"});
+    const version = policy.data()?.codeVersion || "1";
+    if (version !== $("conductAgree").dataset.version) throw Error("The policy changed. Reload this page and review the current terms before signing.");
+    const sem = currentSemester();
+    await db.collection("agreements").doc(`${currentUser.uid}_${sem}`).set({familyId:currentUser.uid,semester:sem,parentName:name,accepted:true,signedAt:SERVER_TIME(),policyVersion:version},{merge:true});
+    await showPage("conduct");
+    portalNotice("Family Code of Conduct signed. Please complete any remaining agreements below.","success");
+  } catch(e) { portalNotice(e.message); } finally { if(button) button.disabled=false; }
 }
 
 /* ===== POLICIES ===== */
@@ -4364,7 +4353,7 @@ conductPage=async function(content){
  const p=ps.data()||{}, w=ws.data()||{}, version=p.waiverVersion||'1';
  const signed=w.accepted===true&&w.version===version;
  content.insertAdjacentHTML('beforeend',`<div class="card"><h2>Family Liability Waiver</h2>${!p.waiverText?.trim()?'<p>Waiver has not been published yet.</p>':`<div class="notice" style="white-space:pre-wrap">${escapeHTML(p.waiverText)}</div>${signed?`<div class="notice success">Signed by ${escapeHTML(w.name)} on ${escapeHTML(fmtDate(w.signedAt))}.</div>`:`<label>Parent / guardian full name</label><input id="waiverName"><label><input type="checkbox" id="waiverAgree"> I have read and agree to this liability waiver.</label><button id="waiverSign" >Sign waiver</button>`}`}</div>`);
- if($('waiverSign'))$('waiverSign').onclick=async()=>{const name=$('waiverName').value.trim();if(!name||!$('waiverAgree').checked)return portalNotice('Enter your name and check the agreement box.');try{await db.collection('waivers').doc(currentUser.uid+'_'+currentSemester()).set({familyId:currentUser.uid,semester:currentSemester(),name,accepted:true,version,signedAt:SERVER_TIME()});await showPage('conduct');}catch(e){portalNotice(e.message);}};
+ if($('waiverSign'))$('waiverSign').onclick=async()=>{const button=$('waiverSign');if(button.disabled)return;const name=$('waiverName').value.trim();if(!name||!$('waiverAgree').checked)return portalNotice('Enter your name and check the agreement box.');button.disabled=true;try{await db.collection('waivers').doc(currentUser.uid+'_'+currentSemester()).set({familyId:currentUser.uid,semester:currentSemester(),name,accepted:true,version,signedAt:SERVER_TIME()});await showPage('conduct');portalNotice('Family liability waiver signed.','success');}catch(e){portalNotice(e.message);}finally{button.disabled=false;}};
 };
 const originalPoliciesPage=policiesPage;
 policiesPage=async function(content){
@@ -4586,5 +4575,87 @@ function appendTeacherDiscountPreview(form,amount,r){
  percent.addEventListener('change',update);remaining.addEventListener('input',update);
  mode.addEventListener('change',update);value.addEventListener('input',update);panel.querySelector('#tdClear').onclick=()=>{mode.value='none';value.value='0';panel.querySelector('#tdNote').value='';update();};update();
 }
+
+
+// Batch 7G: optional external survey and read-only illness policy.
+// No survey answers, click tracking, or completion records are stored by the portal.
+const defaultSurveyTitle='Anonymous Family Demographic Survey';
+const defaultSurveyDescription='Please help us better understand the families we serve and identify future funding opportunities. Participation is voluntary.';
+function surveyFormUrl(raw){
+ try{
+  const u=new URL(String(raw||'').trim());
+  if(u.protocol!=='https:'||u.username||u.password||u.port||u.searchParams.has('usp')&&u.searchParams.get('usp')==='pp_url')return '';
+  if(u.hostname==='forms.gle'&&/^\/[A-Za-z0-9_-]+\/?$/.test(u.pathname))return u.origin+u.pathname;
+  if(u.hostname==='docs.google.com'&&/^\/forms\/d\/(?:e\/)?[A-Za-z0-9_-]+\/viewform\/?$/.test(u.pathname))return u.origin+u.pathname;
+ }catch(e){}
+ return '';
+}
+const surveyBaseSettings=registrationSettingsPage;
+registrationSettingsPage=async function(content){
+ await surveyBaseSettings(content);
+ if(!portalIsAdmin()||currentPage!=='settings')return;
+ try{
+  const uid=currentUser.uid,ref=db.collection('settings').doc('demographicSurvey'),v=(await ref.get()).data()||{};
+  if(currentPage!=='settings'||currentUser?.uid!==uid)return;
+  const panel=document.createElement('div');panel.className='card';
+  panel.innerHTML=`<h2>Family Demographic Survey</h2><p>Optional external survey. Use a Google Forms responder link, with email collection and required sign-in turned off. Do not ask for identifying information.</p>
+  <label for="surveyUrl">Google Form URL</label><input type="url" id="surveyUrl" maxlength="2000" placeholder="https://forms.gle/..." value="${escapeHTML(v.url||'')}">
+  <label for="surveyTitle">Survey title</label><input id="surveyTitle" maxlength="150" value="${escapeHTML(v.title||defaultSurveyTitle)}">
+  <label for="surveyDescription">Survey description</label><textarea id="surveyDescription" maxlength="2000" rows="4">${escapeHTML(v.description??defaultSurveyDescription)}</textarea>
+  <label><input type="checkbox" id="surveyVisible" class="inline" style="width:auto" ${v.visible===true?'checked':''}> Show survey to families</label>
+  <button type="button" id="surveySave">Save survey settings</button><p id="surveyStatus" role="status"></p>`;
+  content.append(panel);
+  const el=id=>panel.querySelector('#'+id);
+  el('surveySave').onclick=async()=>{
+   const b=el('surveySave'),status=el('surveyStatus');if(b.disabled)return;b.disabled=true;
+   try{
+    const raw=el('surveyUrl').value.trim(),url=surveyFormUrl(raw),visible=el('surveyVisible').checked,title=el('surveyTitle').value.trim()||defaultSurveyTitle,description=el('surveyDescription').value.trim();
+    if((raw&&!url)||(visible&&!url))throw Error('Enter a valid Google Forms responder link or turn off the survey.');
+    await ref.set({url,title,description,visible});
+    el('surveyUrl').value=url;status.textContent='Survey settings saved.';
+   }catch(e){status.textContent=e.message;}finally{b.disabled=false;}
+  };
+ }catch(e){portalNotice('Unable to load survey settings: '+e.message);}
+};
+const surveyBaseHome=homePage;
+homePage=async function(content){
+ await surveyBaseHome(content);
+ const uid=currentUser?.uid;
+ if(!uid||!hasRole('family')||!isApproved(currentFamily||{})||!isFamilyEnabled(currentFamily||{})||currentPage!=='home')return;
+ const shortcuts=document.createElement('div');shortcuts.className='card';
+ shortcuts.innerHTML='<h2>Family Quick Links</h2><button type="button" onclick="navigatePortal(\'family\',\'profile\')">Family Profile &amp; Students</button> <button type="button" onclick="navigatePortal(\'family\',\'classes\')">Class Registration</button> <button type="button" onclick="navigatePortal(\'family\',\'registrations\')">My Registrations &amp; Payments</button> <button type="button" onclick="navigatePortal(\'family\',\'conduct\')">Forms &amp; Policies</button>';
+ content.append(shortcuts);
+ try{
+  const v=(await db.collection('settings').doc('demographicSurvey').get()).data()||{},url=surveyFormUrl(v.url);
+  if(currentPage!=='home'||currentUser?.uid!==uid||v.visible!==true||!url)return;
+  const panel=document.createElement('div');panel.className='card';
+  panel.innerHTML=`<h2>${escapeHTML(v.title||defaultSurveyTitle)}</h2><p style="white-space:pre-wrap">${escapeHTML(v.description??defaultSurveyDescription)}</p><p class="small">Optional. Opens Google Forms. The portal does not record responses or completion.</p><a class="band-button" href="${escapeHTML(url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Complete Anonymous Survey</a>`;
+  content.append(panel);
+ }catch(e){console.warn('Optional survey unavailable',e);}
+};
+const illnessBasePolicies=policiesPage;
+policiesPage=async function(content){
+ await illnessBasePolicies(content);
+ if(!portalIsAdmin()||currentPage!=='policies')return;
+ try{
+  const uid=currentUser.uid,ref=db.collection('settings').doc('illnessPolicy'),v=(await ref.get()).data()||{};
+  if(currentPage!=='policies'||currentUser?.uid!==uid)return;
+  const panel=document.createElement('div');panel.className='card';
+  panel.innerHTML=`<h2>Sick Policy</h2><p>Paste your approved illness policy. Families can read it in Forms &amp; Policies. Leaving it blank hides it.</p><label for="illnessText">Policy text</label><textarea id="illnessText" rows="10" maxlength="30000">${escapeHTML(v.text||'')}</textarea><button type="button" id="illnessSave">Save sick policy</button><p id="illnessStatus" role="status"></p>`;
+  content.append(panel);
+  const b=panel.querySelector('#illnessSave'),status=panel.querySelector('#illnessStatus');
+  b.onclick=async()=>{if(b.disabled)return;b.disabled=true;try{await ref.set({text:panel.querySelector('#illnessText').value.trim()});status.textContent='Sick policy saved.';}catch(e){status.textContent=e.message;}finally{b.disabled=false;}};
+ }catch(e){portalNotice('Unable to load sick policy settings: '+e.message);}
+};
+const illnessBaseConduct=conductPage;
+conductPage=async function(content){
+ await illnessBaseConduct(content);
+ if(!portalIsFamily()||currentPage!=='conduct')return;
+ try{
+  const uid=currentUser.uid,v=(await db.collection('settings').doc('illnessPolicy').get()).data()||{};
+  if(currentPage!=='conduct'||currentUser?.uid!==uid||!String(v.text||'').trim())return;
+  content.insertAdjacentHTML('beforeend',`<div class="card"><h2>Sick Policy</h2><div style="white-space:pre-wrap">${escapeHTML(v.text)}</div></div>`);
+ }catch(e){portalNotice('Unable to load the sick policy. Please contact co-op leadership.');}
+};
 
 </script></body></html>
