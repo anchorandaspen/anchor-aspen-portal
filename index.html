@@ -4281,7 +4281,11 @@ async function paymentSummary(uid,docs,classes,f){
   const r=d.data();
   if(r.familyId!==uid||r.status!=='registered'||(r.semester&&r.semester!==currentSemester()))continue;
   const c=classes.get(r.classId)||{},n=charge(r,c),award=r.wildflowerCents||0,discount=r.teacherDiscountCents||0,aid=(r.assistanceCents||0)+discount,net=n===null?null:Math.max(0,n-aid),p=r.paidCents??(r.tuitionPaid&&net!==null?net:0);
-  const key=r.student?.childId||r.studentId||r.studentName||d.id,teacherKey=c.teacherUid||r.teacherUid||c.instructorName||'unassigned',teacher=c.instructorName||'Unassigned instructor';
+  const key=r.student?.childId||r.studentId||r.studentName||d.id;
+  // A co-taught class can share an assigned account with a solo-taught class.
+  // Group balances by the class's displayed instructor(s), not the primary UID.
+  const instructor=String(c.instructorName||'').trim().replace(/\s+/g,' '),teacher=instructor||'Unassigned instructor';
+  const teacherKey=instructor?'name:'+instructor.toLocaleLowerCase('en-US'):'uid:'+(c.teacherUid||r.teacherUid||'unassigned');
   if(!students.has(key))students.set(key,{name:r.studentName||'Student',rows:[],total:0,paid:0,unknown:0});
   if(!teachers.has(teacherKey))teachers.set(teacherKey,{name:teacher,balance:0,unknown:0,rows:[]});
   const s=students.get(key),t=teachers.get(teacherKey);
