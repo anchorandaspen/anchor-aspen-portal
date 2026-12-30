@@ -35,6 +35,16 @@ body:has(#teacherContractGate[open]){overflow:hidden}
 .private-student-details>summary,.registration-question-details>summary{display:list-item;list-style-position:inside;padding:11px;cursor:pointer;color:#254d3b;font-weight:600;overflow-wrap:anywhere}
 .private-student-details>div,.registration-question-details>div{padding:0 12px 12px;overflow-wrap:anywhere}
 .private-student-details p,.registration-question-details p{margin:8px 0}
+.registration-answer-row{padding:10px 0;border-bottom:1px solid #d5ded3}
+.registration-answer-row:last-child{border-bottom:0}
+.registration-answer-row>p{margin:0 0 6px;overflow-wrap:anywhere;white-space:pre-wrap}
+.registration-answer-row>.answer-edit{margin:0;padding:8px 12px}
+.registration-answer-editor{padding:12px;margin-top:8px;border:1px solid #cbd5c8;border-radius:7px;background:white}
+.registration-answer-editor fieldset{min-width:0;border:1px solid #d5ded3;border-radius:5px}
+.registration-answer-editor fieldset label{display:flex;gap:8px;align-items:flex-start;font-weight:400;overflow-wrap:anywhere}
+.registration-answer-editor fieldset input{width:auto;flex:none;margin:4px 0}
+.registration-answer-editor .answer-error{color:#963b35;margin:4px 0}
+.registration-answer-row>.answer-message{margin:8px 0 0;color:#254d3b}
 .wf-suggestion{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:#f2f6ef;border:1px solid #d5ded3;border-radius:7px;padding:10px 12px;margin:0 0 14px}
 .wf-suggestion strong,.wf-suggestion .small{display:block}.wf-suggestion .small{margin:4px 0 0}.wf-suggestion button{margin:0}
 .wf-allocation{background:#fff;border:1px solid #d5ded3;border-radius:9px;padding:16px;margin:14px 0}
@@ -3997,13 +4007,14 @@ async function registrationsPage(content) {
 
     if (r.answers && Object.keys(r.answers).length) {
       if(admin)html += '<details class="registration-question-details"><summary>Registration questions</summary><div>';
-      for (const answer of Object.values(r.answers)) {
-        html += `
+      for (const [answerId,answer] of Object.entries(r.answers)) {
+        if(admin)html += `<div class="registration-answer-row"><p><strong>${escapeHTML(answer?.question||'Question')}:</strong> <span class="saved-registration-answer">${escapeHTML(registrationAnswerText(answer?.answer))}</span></p><button type="button" class="light answer-edit" data-registration="${escapeHTML(doc.id)}" data-question="${escapeHTML(answerId)}" onclick="editRegistrationAnswer(this)">Edit answer</button><div class="answer-editor-slot"></div><p class="small answer-message" role="status" hidden></p></div>`;
+        else html += `
           <p>
-            <strong>${escapeHTML(answer.question || "")}:</strong>
-            ${escapeHTML(Array.isArray(answer.answer)
+            <strong>${escapeHTML(answer?.question || "")}:</strong>
+            ${escapeHTML(Array.isArray(answer?.answer)
               ? answer.answer.join(", ")
-              : answer.answer ?? "")}
+              : answer?.answer ?? "")}
           </p>
         `;
       }
@@ -4044,6 +4055,89 @@ async function registrationsPage(content) {
   }
 
   content.innerHTML = html + `</div>`;
+}
+
+/* ===== ADMIN: EDIT ONE SAVED REGISTRATION ANSWER ===== */
+function registrationAnswerText(answer){
+ return Array.isArray(answer)?answer.map(x=>String(x??'')).join(', ')||'(No answer)':String(answer??'')||'(No answer)';
+}
+function registrationAnswerEditor(q,original){
+ // Only use the current question's controls if it still represents the saved question.
+ const value=original.answer,choices=Array.isArray(q?.options)?q.options.filter(x=>typeof x==='string'):[];
+ const same=q&&q.label===original.question,required=!!(same&&q.required);
+ const fieldId='answer-edit-'+Math.random().toString(36).slice(2);
+ let mode='text',html='';
+ const label=escapeHTML(original.question||'Answer');
+ if(same&&q.type==='checkbox'&&Array.isArray(value)){
+  mode='checkbox';
+  const options=[...new Set([...choices,...value.map(String)])];
+  html=`<fieldset><legend>${label}${required?' *':''}</legend>${options.map(o=>`<label><input type="checkbox" name="answerChoice" value="${escapeHTML(o)}" ${value.includes(o)?'checked':''}> ${escapeHTML(o)}</label>`).join('')}</fieldset>`;
+ }else if(same&&['yesno','dropdown'].includes(q.type)&&!Array.isArray(value)){
+  mode='select';
+  const options=[...new Set([...(q.type==='yesno'?['Yes','No']:choices),...(value!==''&&value!=null?[String(value)]:[])])].filter(Boolean);
+  html=`<label for="${fieldId}">${label}${required?' *':''}</label><select id="${fieldId}" name="answerValue" ${required?'required':''}><option value="">Choose</option>${options.map(o=>`<option value="${escapeHTML(o)}" ${String(value??'')===o?'selected':''}>${escapeHTML(o)}</option>`).join('')}</select>`;
+ }else if(Array.isArray(value)){
+  mode='array';
+  html=`<label for="${fieldId}">${label}${required?' *':''}</label><p class="small">Enter one choice per line.</p><textarea id="${fieldId}" name="answerValue" rows="4" ${required?'required':''}>${escapeHTML(value.join('\n'))}</textarea>`;
+ }else{
+  html=`<label for="${fieldId}">${label}${required?' *':''}</label><textarea id="${fieldId}" name="answerValue" rows="${q?.type==='short'?2:4}" ${required?'required':''}>${escapeHTML(value??'')}</textarea>`;
+ }
+ return {mode,html,required};
+}
+function readRegistrationAnswer(form,editor){
+ let value;
+ if(editor.mode==='checkbox')value=[...form.querySelectorAll('input[name=answerChoice]:checked')].map(e=>e.value);
+ else if(editor.mode==='array')value=form.elements.answerValue.value.split(/\r?\n/).map(v=>v.trim()).filter(Boolean);
+ else value=form.elements.answerValue.value;
+ if(editor.required&&(Array.isArray(value)?!value.length:!String(value).trim()))throw Error('Please enter an answer.');
+ return value;
+}
+function registrationAnswerSame(a,b){
+ return !!a&&!!b&&a.question===b.question&&JSON.stringify(a.answer)===JSON.stringify(b.answer);
+}
+async function updateRegistrationAnswer(ref,questionId,original,answer,actor,identity){
+ await db.runTransaction(async tx=>{
+  const snap=await tx.get(ref),r=snap.data();
+  if(currentUser?.uid!==actor||!portalIsAdmin())throw Error('Your administrator access changed. Please reopen the registration.');
+  if(!snap.exists||!r||r.classId!==identity.classId||r.familyId!==identity.familyId||r.studentId!==identity.studentId)throw Error('This registration changed or no longer exists.');
+  if(!Object.prototype.hasOwnProperty.call(r.answers||{},questionId)||!registrationAnswerSame(r.answers[questionId],original))throw Error('This answer was changed elsewhere. Refresh the registration and try again.');
+  // Read the latest full map in the transaction so other answers and payment fields are untouched.
+  tx.update(ref,{answers:{...r.answers,[questionId]:{...r.answers[questionId],answer}}});
+ });
+}
+async function editRegistrationAnswer(button){
+ if(!portalIsAdmin()||!currentUser||button.disabled)return;
+ const actor=currentUser.uid,row=button.closest('.registration-answer-row'),slot=row.querySelector('.answer-editor-slot'),message=row.querySelector('.answer-message'),questionId=button.dataset.question,ref=db.collection('registrations').doc(button.dataset.registration);
+ const stillHere=()=>row.isConnected&&currentUser?.uid===actor&&portalIsAdmin()&&currentPage==='registrations';
+ button.disabled=true;message.hidden=true;slot.textContent='Loading answer…';
+ try{
+  const snap=await ref.get();
+  if(!stillHere())return;
+  const r=snap.data();
+  if(!snap.exists||!r?.answers||!Object.prototype.hasOwnProperty.call(r.answers,questionId))throw Error('This answer no longer exists. Refresh the registration.');
+  const original=r.answers[questionId];
+  if(!original||typeof original!=='object')throw Error('This answer format needs administrator review.');
+  const classSnap=await db.collection('classes').doc(r.classId).get();
+  if(!stillHere())return;
+  const q=(classSnap.data()?.questions||[]).find(x=>x.id===questionId),editor=registrationAnswerEditor(q,original);
+  const form=document.createElement('form');form.className='registration-answer-editor';form.innerHTML=editor.html+'<button type="submit">Save answer</button> <button type="button" class="light answer-cancel">Cancel</button><p class="answer-error" role="alert"></p>';
+  slot.replaceChildren(form);
+  const error=form.querySelector('.answer-error'),save=form.querySelector('[type=submit]'),cancel=form.querySelector('.answer-cancel');
+  cancel.onclick=()=>{slot.replaceChildren();button.disabled=false;};
+  form.onsubmit=async e=>{
+   e.preventDefault();if(save.disabled||!stillHere())return;
+   save.disabled=true;cancel.disabled=true;error.textContent='';
+   try{
+    const value=readRegistrationAnswer(form,editor);
+    await updateRegistrationAnswer(ref,questionId,original,value,actor,{classId:r.classId,familyId:r.familyId,studentId:r.studentId});
+    if(!stillHere())return;
+    row.querySelector('.saved-registration-answer').textContent=registrationAnswerText(value);
+    slot.replaceChildren();button.disabled=false;message.textContent='Answer updated.';message.hidden=false;
+   }catch(e){error.textContent=e.message||'Unable to save answer.';save.disabled=false;cancel.disabled=false;}
+  };
+ }catch(e){
+  if(stillHere()){slot.replaceChildren();button.disabled=false;message.textContent=e.message||'Unable to load answer.';message.hidden=false;}
+ }
 }
 
 /* ===== INLINE-ONLY PORTAL INTERACTIONS ===== */
